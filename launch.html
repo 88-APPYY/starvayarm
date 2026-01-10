@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星际漫游者 - 启动中心</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0e27;
+            color: #fff;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* 动态星空背景 */
+        .stars-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%);
+            z-index: 0;
+        }
+
+        .star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 3s infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+
+        /* 主容器 */
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        /* 头部 */
+        .header {
+            text-align: center;
+            margin-bottom: 60px;
+            animation: fadeInDown 1s ease;
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .logo {
+            font-size: 4rem;
+            margin-bottom: 10px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .title {
+            font-size: 3rem;
+            background: linear-gradient(45deg, #00ffff, #0088ff, #00ffff);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: gradient 3s linear infinite;
+            margin-bottom: 10px;
+            font-weight: bold;
+            letter-spacing: 3px;
+        }
+
+        @keyframes gradient {
+            0% { background-position: 0% center; }
+            100% { background-position: 200% center; }
+        }
+
+        .subtitle {
+            font-size: 1.2rem;
+            color: #888;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+        }
+
+        /* 主要内容区 */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        @media (max-width: 968px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 卡片样式 */
+        .card {
+            background: rgba(20, 30, 50, 0.85);
+            border: 2px solid #00ffff;
+            border-radius: 20px;
+            padding: 40px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 255, 255, 0.2);
+            transition: all 0.3s ease;
+            animation: fadeInUp 1s ease;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 48px rgba(0, 255, 255, 0.4);
+            border-color: #00ffff;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid rgba(0, 255, 255, 0.3);
+        }
+
+        .card-icon {
+            font-size: 3rem;
+            filter: drop-shadow(0 0 10px currentColor);
+        }
+
+        .card-title {
+            font-size: 2rem;
+            color: #00ffff;
+            font-weight: bold;
+        }
+
+        /* 二维码区域 */
+        .qr-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 25px;
+        }
+
+        .qr-wrapper {
+            position: relative;
+            padding: 25px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 30px rgba(0, 255, 255, 0.5); }
+            50% { box-shadow: 0 0 50px rgba(0, 255, 255, 0.8); }
+        }
+
+        #qrcode {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .qr-hint {
+            text-align: center;
+            font-size: 1.2rem;
+            color: #ffcc00;
+            line-height: 1.8;
+        }
+
+        .qr-hint strong {
+            display: block;
+            font-size: 1.4rem;
+            margin-bottom: 10px;
+            color: #00ffff;
+        }
+
+        .url-box {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #00ffff;
+            border-radius: 10px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            color: #00ffff;
+            text-align: center;
+            word-break: break-all;
+            font-size: 0.95rem;
+        }
+
+        /* 游戏启动区域 */
+        .game-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .status-item {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+        }
+
+        .status-label {
+            font-size: 0.9rem;
+            color: #888;
+            margin-bottom: 8px;
+        }
+
+        .status-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #00ffff;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #0f0;
+            margin-right: 8px;
+            animation: pulse-dot 2s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; box-shadow: 0 0 10px #0f0; }
+            50% { opacity: 0.5; }
+        }
+
+        /* 按钮样式 */
+        .btn {
+            width: 100%;
+            padding: 20px;
+            background: linear-gradient(135deg, #00ffff, #0088ff);
+            border: none;
+            border-radius: 12px;
+            color: #000;
+            font-size: 1.4rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 255, 255, 0.4);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.5);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .btn:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 255, 255, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #666, #888);
+            box-shadow: 0 4px 15px rgba(100, 100, 100, 0.4);
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 8px 25px rgba(100, 100, 100, 0.6);
+        }
+
+        /* 步骤指南 */
+        .steps {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            padding: 25px;
+            margin-top: 30px;
+        }
+
+        .steps-title {
+            color: #ffcc00;
+            font-size: 1.3rem;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .step {
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            margin: 15px 0;
+            padding: 15px;
+            background: rgba(0, 255, 255, 0.05);
+            border-radius: 10px;
+            border-left: 4px solid #00ffff;
+        }
+
+        .step-number {
+            min-width: 35px;
+            height: 35px;
+            background: #00ffff;
+            color: #000;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-title {
+            font-weight: bold;
+            color: #fff;
+            margin-bottom: 5px;
+        }
+
+        .step-desc {
+            color: #aaa;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        /* 底部工具栏 */
+        .footer-tools {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 40px;
+        }
+
+        .tool-link {
+            padding: 12px 25px;
+            background: rgba(0, 255, 255, 0.1);
+            border: 1px solid #00ffff;
+            border-radius: 8px;
+            color: #00ffff;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-size: 0.95rem;
+        }
+
+        .tool-link:hover {
+            background: rgba(0, 255, 255, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 255, 255, 0.3);
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .title {
+                font-size: 2rem;
+            }
+            
+            .card {
+                padding: 25px;
+            }
+            
+            .status-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="stars-bg" id="stars"></div>
+
+    <div class="container">
+        <!-- 头部 -->
+        <div class="header">
+            <div class="logo">🚀</div>
+            <h1 class="title">星际漫游者</h1>
+            <p class="subtitle">Star Voyager</p>
+        </div>
+
+        <!-- 主要内容 -->
+        <div class="main-grid">
+            <!-- 手机控制器卡片 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-icon">📱</span>
+                    <h2 class="card-title">手机控制器</h2>
+                </div>
+
+                <div class="qr-section">
+                    <div class="qr-wrapper">
+                        <div id="qrcode"></div>
+                    </div>
+
+                    <div class="qr-hint">
+                        <strong>📷 扫描二维码</strong>
+                        手机扫码即可自动连接<br>
+                        无需手动输入IP地址
+                    </div>
+
+                    <div class="url-box" id="controller-url">
+                        正在生成链接...
+                    </div>
+
+                    <button class="btn btn-secondary" onclick="copyURL()">
+                        📋 复制链接到手机
+                    </button>
+                </div>
+            </div>
+
+            <!-- PC游戏端卡片 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-icon">🎮</span>
+                    <h2 class="card-title">PC游戏端</h2>
+                </div>
+
+                <div class="game-section">
+                    <div class="status-grid">
+                        <div class="status-item">
+                            <div class="status-label">服务器状态</div>
+                            <div class="status-value">
+                                <span class="status-indicator"></span>运行中
+                            </div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-label">本机IP</div>
+                            <div class="status-value" id="server-ip">检测中...</div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-label">HTTP端口</div>
+                            <div class="status-value">3000</div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-label">WebSocket端口</div>
+                            <div class="status-value">8081</div>
+                        </div>
+                    </div>
+
+                    <button class="btn" onclick="startGame()">
+                        🚀 启动游戏
+                    </button>
+
+                    <button class="btn btn-secondary" onclick="copyGameURL()">
+                        📋 复制游戏链接
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 使用步骤 -->
+        <div class="steps">
+            <h3 class="steps-title">🎯 快速开始指南</h3>
+            
+            <div class="step">
+                <div class="step-number">1</div>
+                <div class="step-content">
+                    <div class="step-title">确认网络连接</div>
+                    <div class="step-desc">确保手机和PC连接到同一个WiFi网络</div>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-number">2</div>
+                <div class="step-content">
+                    <div class="step-title">扫描二维码</div>
+                    <div class="step-desc">使用手机扫描左侧二维码，自动打开控制器页面</div>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-number">3</div>
+                <div class="step-content">
+                    <div class="step-title">连接控制器</div>
+                    <div class="step-desc">手机会自动填充IP地址，点击"连接游戏"按钮</div>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-number">4</div>
+                <div class="step-content">
+                    <div class="step-title">启动游戏</div>
+                    <div class="step-desc">在PC上点击"启动游戏"按钮，开始你的星际之旅</div>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-number">5</div>
+                <div class="step-content">
+                    <div class="step-title">横屏游玩</div>
+                    <div class="step-desc">将手机横屏，使用虚拟手柄控制飞船</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部工具 -->
+        <div class="footer-tools">
+            <a href="/diagnose.html" class="tool-link">🔍 连接诊断</a>
+            <a href="/status.html" class="tool-link">📊 服务器状态</a>
+            <a href="/test-connection.html" class="tool-link">🔧 连接测试</a>
+        </div>
+    </div>
+
+    <script>
+        // 生成星空
+        function createStars() {
+            const starsContainer = document.getElementById('stars');
+            for (let i = 0; i < 150; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 3 + 's';
+                star.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                starsContainer.appendChild(star);
+            }
+        }
+
+        // 初始化页面
+        function init() {
+            createStars();
+            
+            const hostname = window.location.hostname;
+            const port = window.location.port || '3000';
+            
+            // 更新IP显示
+            document.getElementById('server-ip').innerText = hostname;
+            
+            // 生成控制器URL（包含IP参数）
+            const controllerURL = `http://${hostname}:${port}/gamepad.html?ip=${hostname}`;
+            document.getElementById('controller-url').innerText = controllerURL;
+            
+            // 生成二维码
+            new QRCode(document.getElementById('qrcode'), {
+                text: controllerURL,
+                width: 220,
+                height: 220,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }
+
+        // 启动游戏
+        function startGame() {
+            window.open('/gamenew0110.html', '_blank');
+        }
+
+        // 复制控制器URL
+        function copyURL() {
+            const url = document.getElementById('controller-url').innerText;
+            navigator.clipboard.writeText(url).then(() => {
+                const btn = event.target;
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '✓ 已复制到剪贴板';
+                btn.style.background = 'linear-gradient(135deg, #0f0, #0a0)';
+                
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.style.background = 'linear-gradient(135deg, #666, #888)';
+                }, 2000);
+            }).catch(() => {
+                alert('复制失败，请手动复制:\n' + url);
+            });
+        }
+
+        // 复制游戏URL
+        function copyGameURL() {
+            const hostname = window.location.hostname;
+            const port = window.location.port || '3000';
+            const url = `http://${hostname}:${port}/gamenew0110.html`;
+            
+            navigator.clipboard.writeText(url).then(() => {
+                const btn = event.target;
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '✓ 已复制到剪贴板';
+                btn.style.background = 'linear-gradient(135deg, #0f0, #0a0)';
+                
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.style.background = 'linear-gradient(135deg, #666, #888)';
+                }, 2000);
+            }).catch(() => {
+                alert('复制失败，请手动复制:\n' + url);
+            });
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>

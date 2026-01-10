@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>星际漫游者 - 手机控制器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1a2e 100%);
+            font-family: 'Segoe UI', sans-serif;
+            color: #fff;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        #connection-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 1000;
+        }
+
+        #connection-screen.hidden { display: none; }
+
+        .input-group {
+            width: 100%;
+            max-width: 400px;
+            margin: 20px 0;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 10px;
+            color: #00ffff;
+            font-size: 1.2rem;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.2rem;
+            background: rgba(255,255,255,0.1);
+            border: 2px solid #00ffff;
+            border-radius: 8px;
+            color: #fff;
+            text-align: center;
+        }
+
+        .btn {
+            padding: 15px 40px;
+            font-size: 1.3rem;
+            background: linear-gradient(45deg, #00ffff, #0088ff);
+            border: none;
+            border-radius: 8px;
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 10px;
+            box-shadow: 0 0 20px rgba(0,255,255,0.5);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        #status {
+            margin-top: 20px;
+            font-size: 1rem;
+            color: #ffcc00;
+        }
+
+        #controller-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+        }
+
+        #controller-screen.active { display: block; }
+
+        /* 顶部状态栏 */
+        .status-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px 20px;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            z-index: 100;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #0f0;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* 控制区域布局 */
+        .control-layout {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 10px;
+            padding: 60px 10px 10px 10px;
+        }
+
+        /* 方向控制区 */
+        .direction-pad {
+            grid-column: 1;
+            grid-row: 1 / 3;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .dpad-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+        }
+
+        .dpad-btn {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: rgba(0,255,255,0.3);
+            border: 2px solid #00ffff;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            user-select: none;
+            transition: all 0.1s;
+        }
+
+        .dpad-btn:active {
+            background: rgba(0,255,255,0.8);
+            transform: scale(0.9);
+        }
+
+        .dpad-up { top: 0; left: 50%; transform: translateX(-50%); }
+        .dpad-down { bottom: 0; left: 50%; transform: translateX(-50%); }
+        .dpad-left { left: 0; top: 50%; transform: translateY(-50%); }
+        .dpad-right { right: 0; top: 50%; transform: translateY(-50%); }
+
+        .dpad-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80px;
+            height: 80px;
+            background: rgba(0,0,0,0.5);
+            border: 2px solid #00ffff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            color: #00ffff;
+        }
+
+        /* 动作按钮区 */
+        .action-buttons {
+            grid-column: 2;
+            grid-row: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 20px;
+        }
+
+        .action-btn {
+            flex: 1;
+            background: linear-gradient(135deg, rgba(255,100,100,0.3), rgba(255,0,0,0.3));
+            border: 3px solid #ff3333;
+            border-radius: 12px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 5px;
+            box-shadow: 0 0 20px rgba(255,0,0,0.3);
+        }
+
+        .action-btn:active {
+            background: linear-gradient(135deg, rgba(255,100,100,0.8), rgba(255,0,0,0.8));
+            transform: scale(0.95);
+        }
+
+        .action-btn .label {
+            font-size: 0.8rem;
+            opacity: 0.8;
+        }
+
+        /* 功能按钮区 */
+        .function-buttons {
+            grid-column: 2;
+            grid-row: 2;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding: 20px;
+        }
+
+        .func-btn {
+            background: rgba(255,200,0,0.2);
+            border: 2px solid #ffcc00;
+            border-radius: 8px;
+            font-size: 1rem;
+            color: #ffcc00;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .func-btn:active {
+            background: rgba(255,200,0,0.6);
+            transform: scale(0.95);
+        }
+
+        .func-btn .icon {
+            font-size: 1.5rem;
+        }
+
+        /* 游戏状态显示 */
+        .game-stats {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            padding: 10px 20px;
+            border-radius: 20px;
+            border: 1px solid #00ffff;
+            display: flex;
+            gap: 20px;
+            font-size: 0.9rem;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #00ffff;
+        }
+    </style>
+</head>
+<body>
+    <!-- 连接屏幕 -->
+    <div id="connection-screen">
+        <h1 style="color: #00ffff; margin-bottom: 20px;">🎮 星际漫游者</h1>
+        <h2 style="color: #fff; margin-bottom: 40px;">手机控制器</h2>
+        
+        <div class="input-group">
+            <label>输入游戏主机IP地址:</label>
+            <input type="text" id="ip-input" placeholder="例如: 192.168.1.100">
+        </div>
+
+        <button class="btn" onclick="connectToGame()">连接游戏</button>
+        
+        <div id="status">等待连接...</div>
+    </div>
+
+    <!-- 控制器屏幕 -->
+    <div id="controller-screen">
+        <div class="status-bar">
+            <div class="status-item">
+                <div class="status-dot"></div>
+                <span id="connection-status">已连接</span>
+            </div>
+            <div class="status-item">
+                <span id="server-ip">---.---.---.---</span>
+            </div>
+        </div>
+
+        <div class="control-layout">
+            <!-- 方向控制 -->
+            <div class="direction-pad">
+                <div class="dpad-container">
+                    <div class="dpad-btn dpad-up" data-dir="up">▲</div>
+                    <div class="dpad-btn dpad-down" data-dir="down">▼</div>
+                    <div class="dpad-btn dpad-left" data-dir="left">◀</div>
+                    <div class="dpad-btn dpad-right" data-dir="right">▶</div>
+                    <div class="dpad-center">方向</div>
+                </div>
+            </div>
+
+            <!-- 动作按钮 -->
+            <div class="action-buttons">
+                <button class="action-btn" id="shoot-btn">
+                    <span>🔫</span>
+                    <span class="label">射击</span>
+                </button>
+                <button class="action-btn" id="boost-btn">
+                    <span>⚡</span>
+                    <span class="label">加速</span>
+                </button>
+            </div>
+
+            <!-- 功能按钮 -->
+            <div class="function-buttons">
+                <button class="func-btn" id="pause-btn">
+                    <span class="icon">⏸️</span>
+                    <span>暂停</span>
+                </button>
+                <button class="func-btn" id="menu-btn">
+                    <span class="icon">📋</span>
+                    <span>菜单</span>
+                </button>
+                <button class="func-btn" id="map-btn">
+                    <span class="icon">🗺️</span>
+                    <span>地图</span>
+                </button>
+                <button class="func-btn" id="disconnect-btn">
+                    <span class="icon">🔌</span>
+                    <span>断开</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 游戏状态 -->
+        <div class="game-stats">
+            <div class="stat-item">
+                <div class="stat-value" id="fuel-stat">100</div>
+                <div>燃料</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="health-stat">3</div>
+                <div>生命</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="level-stat">1</div>
+                <div>关卡</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 自动重定向到新的gamepad.html
+        window.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const serverIP = urlParams.get('ip');
+            
+            // 构建新的URL
+            let newURL = '/gamepad.html';
+            if (serverIP) {
+                newURL += `?ip=${serverIP}`;
+            } else if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+                newURL += `?ip=${window.location.hostname}`;
+            }
+            
+            // 显示提示信息
+            document.getElementById('connection-screen').innerHTML = `
+                <h1 style="color: #00ffff; font-size: 2rem; text-align: center; margin-bottom: 20px;">
+                    🎮 正在跳转到新版控制器...
+                </h1>
+                <p style="color: #888; text-align: center;">
+                    我们已升级为全新的横屏手柄控制器<br>
+                    即将自动跳转...
+                </p>
+            `;
+            
+            // 1秒后跳转
+            setTimeout(() => {
+                window.location.href = newURL;
+            }, 1000);
+        });
+
+        let ws = null;
+        let isConnected = false;
+        let currentDirection = { x: 0, y: 0 };
+        let isShooting = false;
+
+        // 页面加载时尝试自动检测IP
+        window.addEventListener('DOMContentLoaded', () => {
+            // 如果是从二维码扫描进来的，URL中可能包含服务器IP
+            const urlParams = new URLSearchParams(window.location.search);
+            const serverIP = urlParams.get('ip');
+            
+            if (serverIP) {
+                document.getElementById('ip-input').value = serverIP;
+            } else if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+                // 如果不是本地访问，使用当前主机名作为默认IP
+                document.getElementById('ip-input').value = window.location.hostname;
+            }
+        });
+
+        // 连接到游戏
+        function connectToGame() {
+            const ip = document.getElementById('ip-input').value.trim();
+            if (!ip) {
+                document.getElementById('status').innerText = '请输入IP地址';
+                return;
+            }
+
+            document.getElementById('status').innerText = '正在连接...';
+            
+            try {
+                ws = new WebSocket(`ws://${ip}:8081`);
+                
+                ws.onopen = () => {
+                    console.log('WebSocket连接成功');
+                    ws.send(JSON.stringify({ type: 'register', role: 'controller' }));
+                };
+
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.type === 'registered') {
+                        isConnected = true;
+                        document.getElementById('connection-screen').classList.add('hidden');
+                        document.getElementById('controller-screen').classList.add('active');
+                        document.getElementById('server-ip').innerText = ip;
+                        startControlLoop();
+                    } else if (data.type === 'game_state') {
+                        updateGameStats(data);
+                    }
+                };
+
+                ws.onerror = (error) => {
+                    console.error('WebSocket错误:', error);
+                    document.getElementById('status').innerText = '连接失败，请检查IP地址';
+                };
+
+                ws.onclose = () => {
+                    console.log('WebSocket连接关闭');
+                    isConnected = false;
+                    document.getElementById('connection-screen').classList.remove('hidden');
+                    document.getElementById('controller-screen').classList.remove('active');
+                    document.getElementById('status').innerText = '连接已断开';
+                };
+
+            } catch (e) {
+                document.getElementById('status').innerText = '连接失败: ' + e.message;
+            }
+        }
+
+        // 发送控制指令
+        function sendControl(action, value) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: 'control',
+                    action: action,
+                    value: value,
+                    timestamp: Date.now()
+                }));
+            }
+        }
+
+        // 控制循环 - 持续发送方向信息
+        function startControlLoop() {
+            setInterval(() => {
+                if (isConnected && (currentDirection.x !== 0 || currentDirection.y !== 0 || isShooting)) {
+                    sendControl('move', currentDirection);
+                    if (isShooting) {
+                        sendControl('shoot', true);
+                    }
+                }
+            }, 50); // 20Hz更新率
+        }
+
+        // 更新游戏状态显示
+        function updateGameStats(data) {
+            if (data.fuel !== undefined) {
+                document.getElementById('fuel-stat').innerText = Math.floor(data.fuel);
+            }
+            if (data.health !== undefined) {
+                document.getElementById('health-stat').innerText = data.health;
+            }
+            if (data.level !== undefined) {
+                document.getElementById('level-stat').innerText = data.level;
+            }
+        }
+
+        // 方向按钮事件
+        document.querySelectorAll('.dpad-btn').forEach(btn => {
+            btn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const dir = btn.dataset.dir;
+                if (dir === 'up') currentDirection.y = -1;
+                if (dir === 'down') currentDirection.y = 1;
+                if (dir === 'left') currentDirection.x = -1;
+                if (dir === 'right') currentDirection.x = 1;
+            });
+
+            btn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                const dir = btn.dataset.dir;
+                if (dir === 'up' || dir === 'down') currentDirection.y = 0;
+                if (dir === 'left' || dir === 'right') currentDirection.x = 0;
+            });
+        });
+
+        // 射击按钮
+        document.getElementById('shoot-btn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isShooting = true;
+        });
+
+        document.getElementById('shoot-btn').addEventListener('touchend', (e) => {
+            e.preventDefault();
+            isShooting = false;
+        });
+
+        // 加速按钮
+        document.getElementById('boost-btn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            sendControl('boost', true);
+        });
+
+        document.getElementById('boost-btn').addEventListener('touchend', (e) => {
+            e.preventDefault();
+            sendControl('boost', false);
+        });
+
+        // 功能按钮
+        document.getElementById('pause-btn').addEventListener('click', () => {
+            sendControl('pause', true);
+        });
+
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            sendControl('menu', true);
+        });
+
+        document.getElementById('map-btn').addEventListener('click', () => {
+            sendControl('map', true);
+        });
+
+        document.getElementById('disconnect-btn').addEventListener('click', () => {
+            if (ws) ws.close();
+        });
+
+        // 阻止页面滚动
+        document.body.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+        }, { passive: false });
+
+        // 强制横屏提示
+        window.addEventListener('orientationchange', () => {
+            if (window.orientation === 0 || window.orientation === 180) {
+                alert('请将手机横屏使用以获得最佳体验');
+            }
+        });
+    </script>
+</body>
+</html>

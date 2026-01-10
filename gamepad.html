@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>星际漫游者 - 虚拟手柄</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1a2e 100%);
+            font-family: 'Segoe UI', sans-serif;
+            color: #fff;
+            overflow: hidden;
+            touch-action: none;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 连接屏幕 */
+        #connection-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1a2e 100%);
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        #connection-screen.hidden { display: none; }
+
+        .logo {
+            font-size: 5rem;
+            margin-bottom: 20px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+
+        .connect-title {
+            font-size: 2rem;
+            color: #00ffff;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .input-box {
+            width: 100%;
+            max-width: 400px;
+            margin: 20px 0;
+        }
+
+        .input-box label {
+            display: block;
+            color: #ffcc00;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+        }
+
+        .input-box input {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.3rem;
+            background: rgba(255,255,255,0.1);
+            border: 2px solid #00ffff;
+            border-radius: 10px;
+            color: #fff;
+            text-align: center;
+        }
+
+        .connect-btn {
+            width: 100%;
+            max-width: 400px;
+            padding: 18px;
+            font-size: 1.4rem;
+            background: linear-gradient(45deg, #00ffff, #0088ff);
+            border: none;
+            border-radius: 10px;
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 0 20px rgba(0,255,255,0.5);
+            transition: all 0.3s;
+        }
+
+        .connect-btn:active {
+            transform: scale(0.95);
+        }
+
+        #status-text {
+            margin-top: 20px;
+            color: #ffcc00;
+            font-size: 1rem;
+        }
+
+        /* 手柄屏幕 */
+        #gamepad-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1a2e 100%);
+        }
+
+        #gamepad-screen.active { display: block; }
+
+        /* 顶部状态栏 */
+        .status-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 50px;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            z-index: 100;
+            border-bottom: 2px solid #00ffff;
+        }
+
+        .status-left, .status-right {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 0.9rem;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #0f0;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 10px #0f0; }
+            50% { opacity: 0.5; }
+        }
+
+        .disconnect-btn {
+            padding: 5px 15px;
+            background: rgba(255,0,0,0.3);
+            border: 1px solid #f00;
+            border-radius: 5px;
+            color: #f00;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+
+        /* 手柄布局 - 横屏优化 */
+        .gamepad-layout {
+            position: absolute;
+            top: 50px;
+            left: 0;
+            width: 100%;
+            height: calc(100% - 50px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 40px;
+        }
+
+        /* 左侧控制区 */
+        .left-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+            align-items: center;
+        }
+
+        /* 方向摇杆 */
+        .joystick-container {
+            position: relative;
+            width: 160px;
+            height: 160px;
+        }
+
+        .joystick-base {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(0,255,255,0.15), rgba(0,255,255,0.05));
+            border: 4px solid rgba(0,255,255,0.5);
+            border-radius: 50%;
+            box-shadow: inset 0 0 30px rgba(0,255,255,0.2), 0 0 20px rgba(0,255,255,0.15);
+        }
+
+        .joystick-stick {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            background: radial-gradient(circle, #00ffff, #0088ff);
+            border: 3px solid #fff;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.6), 0 0 15px rgba(0,255,255,0.4);
+            transition: all 0.05s ease;
+            cursor: grab;
+        }
+
+        .joystick-stick:active {
+            cursor: grabbing;
+        }
+
+        /* 方向指示器 */
+        .direction-indicators {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .dir-arrow {
+            position: absolute;
+            color: rgba(0,255,255,0.3);
+            font-size: 1.2rem;
+        }
+
+        .dir-arrow.up { top: 5px; left: 50%; transform: translateX(-50%); }
+        .dir-arrow.down { bottom: 5px; left: 50%; transform: translateX(-50%); }
+        .dir-arrow.left { left: 5px; top: 50%; transform: translateY(-50%); }
+        .dir-arrow.right { right: 5px; top: 50%; transform: translateY(-50%); }
+
+        /* 辅助按钮组 */
+        .aux-buttons {
+            display: flex;
+            gap: 15px;
+        }
+
+        .aux-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 8px;
+            background: rgba(100,100,100,0.3);
+            border: 2px solid #666;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .aux-btn:active {
+            transform: scale(0.9);
+            background: rgba(100,100,100,0.6);
+        }
+
+        /* 中间信息区 */
+        .center-info {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            min-width: 280px;
+        }
+
+        .game-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .stat-box {
+            background: rgba(0,0,0,0.6);
+            border: 2px solid rgba(0,255,255,0.4);
+            border-radius: 12px;
+            padding: 10px 15px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .stat-box:hover {
+            border-color: #00ffff;
+            box-shadow: 0 0 15px rgba(0,255,255,0.3);
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: #888;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 1.6rem;
+            font-weight: bold;
+            color: #00ffff;
+            text-shadow: 0 0 10px rgba(0,255,255,0.5);
+        }
+
+        .center-logo {
+            font-size: 2.5rem;
+            opacity: 0.2;
+            animation: rotate 15s linear infinite;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* 右侧动作区 */
+        .right-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+            align-items: center;
+        }
+
+        /* ABXY按钮组 */
+        .action-buttons {
+            position: relative;
+            width: 180px;
+            height: 180px;
+        }
+
+        .action-btn {
+            position: absolute;
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            border: 3px solid rgba(255,255,255,0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.1s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+        }
+
+        .action-btn:active {
+            transform: scale(0.85);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+        }
+
+        /* 按钮位置 - 类似Xbox布局 */
+        .btn-y {
+            background: radial-gradient(circle, #ffdd44, #ffaa00);
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: 0 4px 12px rgba(255,170,0,0.6), 0 0 20px rgba(255,170,0,0.3);
+        }
+
+        .btn-a {
+            background: radial-gradient(circle, #44ff44, #00cc00);
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: 0 4px 12px rgba(0,204,0,0.6), 0 0 20px rgba(0,204,0,0.3);
+        }
+
+        .btn-x {
+            background: radial-gradient(circle, #4488ff, #0055cc);
+            top: 50%;
+            left: 0;
+            transform: translateY(-50%);
+            box-shadow: 0 4px 12px rgba(0,85,204,0.6), 0 0 20px rgba(0,85,204,0.3);
+        }
+
+        .btn-b {
+            background: radial-gradient(circle, #ff4444, #cc0000);
+            top: 50%;
+            right: 0;
+            transform: translateY(-50%);
+            box-shadow: 0 4px 12px rgba(204,0,0,0.6), 0 0 20px rgba(204,0,0,0.3);
+        }
+
+        .btn-letter {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .btn-hint {
+            position: absolute;
+            font-size: 0.65rem;
+            color: rgba(255,255,255,0.6);
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
+        .btn-y .btn-hint { top: -20px; left: 50%; transform: translateX(-50%); }
+        .btn-a .btn-hint { bottom: -20px; left: 50%; transform: translateX(-50%); }
+        .btn-x .btn-hint { left: -45px; top: 50%; transform: translateY(-50%); }
+        .btn-b .btn-hint { right: -45px; top: 50%; transform: translateY(-50%); }
+
+        /* 肩部按钮 */
+        .shoulder-buttons {
+            display: flex;
+            gap: 15px;
+        }
+
+        .shoulder-btn {
+            width: 70px;
+            height: 35px;
+            border-radius: 8px 8px 0 0;
+            background: linear-gradient(180deg, rgba(150,150,150,0.4), rgba(80,80,80,0.4));
+            border: 2px solid #666;
+            border-bottom: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            color: #aaa;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: bold;
+        }
+
+        .shoulder-btn:active {
+            background: linear-gradient(180deg, rgba(200,200,200,0.6), rgba(120,120,120,0.6));
+            transform: translateY(2px);
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .gamepad-layout {
+                padding: 15px 20px;
+            }
+            
+            .joystick-container {
+                width: 130px;
+                height: 130px;
+            }
+            
+            .joystick-stick {
+                width: 55px;
+                height: 55px;
+            }
+            
+            .action-buttons {
+                width: 150px;
+                height: 150px;
+            }
+            
+            .action-btn {
+                width: 55px;
+                height: 55px;
+                font-size: 1.3rem;
+            }
+        }
+
+        @media (orientation: portrait) {
+            .gamepad-layout {
+                flex-direction: column;
+                justify-content: space-around;
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 连接屏幕 -->
+    <div id="connection-screen">
+        <div class="logo">🎮</div>
+        <h1 class="connect-title">星际漫游者<br>虚拟手柄</h1>
+        
+        <div class="input-box">
+            <label>游戏主机IP地址</label>
+            <input type="text" id="ip-input" placeholder="192.168.1.100">
+        </div>
+
+        <button class="connect-btn" onclick="connectToGame()">连接游戏</button>
+        
+        <div id="status-text">等待连接...</div>
+    </div>
+
+    <!-- 手柄屏幕 -->
+    <div id="gamepad-screen">
+        <!-- 状态栏 -->
+        <div class="status-bar">
+            <div class="status-left">
+                <div class="status-dot"></div>
+                <span id="connection-status">已连接</span>
+            </div>
+            <div class="status-right">
+                <span id="server-ip">---.---.---.---</span>
+                <button class="disconnect-btn" onclick="disconnect()">断开</button>
+            </div>
+        </div>
+
+        <!-- 手柄布局 -->
+        <div class="gamepad-layout">
+            <!-- 左侧控制区 -->
+            <div class="left-controls">
+                <!-- 方向摇杆 -->
+                <div class="joystick-container" id="joystick-container">
+                    <div class="joystick-base">
+                        <div class="direction-indicators">
+                            <div class="dir-arrow up">▲</div>
+                            <div class="dir-arrow down">▼</div>
+                            <div class="dir-arrow left">◀</div>
+                            <div class="dir-arrow right">▶</div>
+                        </div>
+                    </div>
+                    <div class="joystick-stick" id="joystick-stick"></div>
+                </div>
+
+                <!-- 辅助按钮 -->
+                <div class="aux-buttons">
+                    <div class="aux-btn" id="btn-menu" title="菜单">☰</div>
+                    <div class="aux-btn" id="btn-pause" title="暂停">⏸</div>
+                </div>
+            </div>
+
+            <!-- 中间信息区 -->
+            <div class="center-info">
+                <div class="center-logo">🚀</div>
+                <div class="game-stats">
+                    <div class="stat-box">
+                        <div class="stat-label">燃料</div>
+                        <div class="stat-value" id="fuel-stat">100</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">生命</div>
+                        <div class="stat-value" id="health-stat">3</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">关卡</div>
+                        <div class="stat-value" id="level-stat">1</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">宝石</div>
+                        <div class="stat-value" id="gems-stat">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧动作区 -->
+            <div class="right-controls">
+                <!-- 肩部按钮 -->
+                <div class="shoulder-buttons">
+                    <div class="shoulder-btn" id="btn-l">LB</div>
+                    <div class="shoulder-btn" id="btn-r">RB</div>
+                </div>
+
+                <!-- ABXY按钮组 -->
+                <div class="action-buttons">
+                    <div class="action-btn btn-y" id="btn-y">
+                        <span class="btn-letter">Y</span>
+                        <span class="btn-hint">加速</span>
+                    </div>
+                    <div class="action-btn btn-b" id="btn-b">
+                        <span class="btn-letter">B</span>
+                        <span class="btn-hint">射击</span>
+                    </div>
+                    <div class="action-btn btn-a" id="btn-a">
+                        <span class="btn-letter">A</span>
+                        <span class="btn-hint">确认</span>
+                    </div>
+                    <div class="action-btn btn-x" id="btn-x">
+                        <span class="btn-letter">X</span>
+                        <span class="btn-hint">特殊</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let isConnected = false;
+        let joystickActive = false;
+        let currentDirection = { x: 0, y: 0 };
+        let isShooting = false;
+
+        // 页面加载时自动填充IP
+        window.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const serverIP = urlParams.get('ip');
+            
+            if (serverIP) {
+                document.getElementById('ip-input').value = serverIP;
+            } else if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+                document.getElementById('ip-input').value = window.location.hostname;
+            }
+        });
+
+        // 连接到游戏
+        function connectToGame() {
+            const ip = document.getElementById('ip-input').value.trim();
+            if (!ip) {
+                document.getElementById('status-text').innerText = '请输入IP地址';
+                return;
+            }
+
+            document.getElementById('status-text').innerText = '正在连接...';
+            
+            try {
+                ws = new WebSocket(`ws://${ip}:8081`);
+                
+                ws.onopen = () => {
+                    ws.send(JSON.stringify({ type: 'register', role: 'controller' }));
+                };
+
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.type === 'registered') {
+                        isConnected = true;
+                        document.getElementById('connection-screen').classList.add('hidden');
+                        document.getElementById('gamepad-screen').classList.add('active');
+                        document.getElementById('server-ip').innerText = ip;
+                        startControlLoop();
+                    } else if (data.type === 'game_state') {
+                        updateGameStats(data);
+                    }
+                };
+
+                ws.onerror = () => {
+                    document.getElementById('status-text').innerText = '连接失败，请检查IP地址和防火墙设置';
+                };
+
+                ws.onclose = () => {
+                    isConnected = false;
+                    document.getElementById('connection-screen').classList.remove('hidden');
+                    document.getElementById('gamepad-screen').classList.remove('active');
+                    document.getElementById('status-text').innerText = '连接已断开';
+                };
+
+            } catch (e) {
+                document.getElementById('status-text').innerText = '连接失败: ' + e.message;
+            }
+        }
+
+        // 断开连接
+        function disconnect() {
+            if (ws) ws.close();
+        }
+
+        // 发送控制指令
+        function sendControl(action, value) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: 'control',
+                    action: action,
+                    value: value,
+                    timestamp: Date.now()
+                }));
+            }
+        }
+
+        // 控制循环
+        function startControlLoop() {
+            setInterval(() => {
+                if (isConnected && (currentDirection.x !== 0 || currentDirection.y !== 0 || isShooting)) {
+                    sendControl('move', currentDirection);
+                    if (isShooting) {
+                        sendControl('shoot', true);
+                    }
+                }
+            }, 50);
+        }
+
+        // 更新游戏状态
+        function updateGameStats(data) {
+            if (data.fuel !== undefined) {
+                document.getElementById('fuel-stat').innerText = Math.floor(data.fuel);
+            }
+            if (data.health !== undefined) {
+                document.getElementById('health-stat').innerText = data.health;
+            }
+            if (data.level !== undefined) {
+                document.getElementById('level-stat').innerText = data.level;
+            }
+            if (data.gems !== undefined) {
+                document.getElementById('gems-stat').innerText = data.gems;
+            }
+        }
+
+        // 摇杆控制
+        const joystickContainer = document.getElementById('joystick-container');
+        const joystickStick = document.getElementById('joystick-stick');
+        const maxDistance = 45;
+
+        function handleJoystickStart(e) {
+            joystickActive = true;
+            handleJoystickMove(e);
+        }
+
+        function handleJoystickMove(e) {
+            if (!joystickActive) return;
+            
+            e.preventDefault();
+            const touch = e.touches ? e.touches[0] : e;
+            const rect = joystickContainer.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            
+            let deltaX = touch.clientX - centerX;
+            let deltaY = touch.clientY - centerY;
+            
+            const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+            
+            if (distance > maxDistance) {
+                deltaX = (deltaX / distance) * maxDistance;
+                deltaY = (deltaY / distance) * maxDistance;
+            }
+            
+            joystickStick.style.transform = `translate(calc(-50% + ${deltaX}px), calc(-50% + ${deltaY}px))`;
+            
+            currentDirection.x = deltaX / maxDistance;
+            currentDirection.y = deltaY / maxDistance;
+        }
+
+        function handleJoystickEnd() {
+            joystickActive = false;
+            joystickStick.style.transform = 'translate(-50%, -50%)';
+            currentDirection = { x: 0, y: 0 };
+        }
+
+        joystickContainer.addEventListener('touchstart', handleJoystickStart);
+        joystickContainer.addEventListener('touchmove', handleJoystickMove);
+        joystickContainer.addEventListener('touchend', handleJoystickEnd);
+        joystickContainer.addEventListener('mousedown', handleJoystickStart);
+        document.addEventListener('mousemove', handleJoystickMove);
+        document.addEventListener('mouseup', handleJoystickEnd);
+
+        // B按钮 - 射击（主要动作）
+        document.getElementById('btn-b').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isShooting = true;
+        });
+
+        document.getElementById('btn-b').addEventListener('touchend', (e) => {
+            e.preventDefault();
+            isShooting = false;
+        });
+
+        // Y按钮 - 加速
+        document.getElementById('btn-y').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            sendControl('boost', true);
+        });
+
+        document.getElementById('btn-y').addEventListener('touchend', (e) => {
+            e.preventDefault();
+            sendControl('boost', false);
+        });
+
+        // A按钮 - 确认
+        document.getElementById('btn-a').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            sendControl('confirm', true);
+        });
+
+        // X按钮 - 特殊技能
+        document.getElementById('btn-x').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            sendControl('special', true);
+        });
+
+        // 肩部按钮
+        document.getElementById('btn-l').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            sendControl('lb', true);
+        });
+
+        document.getElementById('btn-r').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            sendControl('rb', true);
+        });
+
+        // 菜单按钮
+        document.getElementById('btn-menu').addEventListener('click', () => {
+            sendControl('menu', true);
+        });
+
+        // 暂停按钮
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            sendControl('pause', true);
+        });
+
+        // 阻止页面滚动
+        document.body.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+        }, { passive: false });
+    </script>
+</body>
+</html>

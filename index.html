@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星际漫游者 - 启动中心</title>
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1a2e 50%, #16213e 100%);
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        /* 星空背景 */
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 3s infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 90%;
+            padding: 40px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+
+        .title {
+            font-size: 3.5rem;
+            background: linear-gradient(45deg, #00ffff, #0088ff, #00ffff);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: gradient 3s linear infinite;
+            text-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+            margin-bottom: 10px;
+        }
+
+        @keyframes gradient {
+            0% { background-position: 0% center; }
+            100% { background-position: 200% center; }
+        }
+
+        .subtitle {
+            font-size: 1.3rem;
+            color: #aaa;
+            letter-spacing: 3px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            .title {
+                font-size: 2rem;
+            }
+        }
+
+        .card {
+            background: rgba(20, 30, 50, 0.8);
+            border: 2px solid #00ffff;
+            border-radius: 15px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.2);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.4);
+        }
+
+        .card-title {
+            font-size: 1.8rem;
+            color: #00ffff;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-icon {
+            font-size: 2rem;
+        }
+
+        .qr-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        #qrcode {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+        }
+
+        .qr-hint {
+            text-align: center;
+            color: #ffcc00;
+            font-size: 1.1rem;
+            line-height: 1.6;
+        }
+
+        .url-display {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #00ffff;
+            font-family: 'Courier New', monospace;
+            font-size: 1rem;
+            color: #00ffff;
+            word-break: break-all;
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 15px 40px;
+            background: linear-gradient(45deg, #00ffff, #0088ff);
+            color: #000;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+            text-align: center;
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.6);
+        }
+
+        .info-grid {
+            display: grid;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .info-item {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 3px solid #00ffff;
+        }
+
+        .info-label {
+            color: #888;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            color: #fff;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #0f0;
+            margin-right: 8px;
+            animation: pulse-dot 2s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; box-shadow: 0 0 10px #0f0; }
+            50% { opacity: 0.5; box-shadow: 0 0 5px #0f0; }
+        }
+
+        .features {
+            background: rgba(20, 30, 50, 0.6);
+            border: 1px solid #333;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 30px;
+        }
+
+        .features h3 {
+            color: #ffcc00;
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+        }
+
+        .features ul {
+            list-style: none;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 10px;
+        }
+
+        .features li {
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 5px;
+            border-left: 3px solid #00ffff;
+        }
+
+        .features li::before {
+            content: "✓ ";
+            color: #0f0;
+            font-weight: bold;
+            margin-right: 5px;
+        }
+
+        .copy-btn {
+            display: inline-block;
+            padding: 5px 15px;
+            background: rgba(0, 255, 255, 0.2);
+            border: 1px solid #00ffff;
+            border-radius: 5px;
+            color: #00ffff;
+            cursor: pointer;
+            font-size: 0.9rem;
+            margin-left: 10px;
+            transition: all 0.2s;
+        }
+
+        .copy-btn:hover {
+            background: rgba(0, 255, 255, 0.4);
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- 星空背景 -->
+    <div class="stars" id="stars"></div>
+
+    <div class="container">
+        <div class="header">
+            <h1 class="title">🚀 星际漫游者</h1>
+            <p class="subtitle">STAR VOYAGER - 深空探索</p>
+        </div>
+
+        <div class="main-content">
+            <!-- 手机控制器卡片 -->
+            <div class="card">
+                <h2 class="card-title">
+                    <span class="card-icon">📱</span>
+                    手机控制器
+                </h2>
+                <div class="qr-container">
+                    <div id="qrcode"></div>
+                    <div class="qr-hint">
+                        📷 使用手机扫描二维码<br>
+                        即可进入控制器界面
+                    </div>
+                    <div class="url-display" id="controller-url">
+                        正在生成...
+                    </div>
+                    <button class="copy-btn" onclick="copyURL('controller')">复制链接</button>
+                    <a href="/qrcode.html" style="display: block; margin-top: 10px; color: #ffcc00; text-decoration: none; font-size: 0.9rem;">
+                        🔍 查看大尺寸二维码
+                    </a>
+                </div>
+            </div>
+
+            <!-- PC游戏卡片 -->
+            <div class="card">
+                <h2 class="card-title">
+                    <span class="card-icon">🖥️</span>
+                    PC游戏端
+                </h2>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="info-label">服务器状态</div>
+                        <div class="info-value">
+                            <span class="status-indicator"></span>
+                            运行中
+                        </div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">本机IP地址</div>
+                        <div class="info-value" id="local-ip">检测中...</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">HTTP端口</div>
+                        <div class="info-value">3000</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">WebSocket端口</div>
+                        <div class="info-value">8081</div>
+                    </div>
+                </div>
+                <a href="/gamenew0110.html" class="btn" target="_blank">
+                    🎮 启动游戏
+                </a>
+                <button class="copy-btn" onclick="copyURL('game')" style="width: calc(100% - 20px); margin: 10px;">
+                    复制游戏链接
+                </button>
+            </div>
+        </div>
+
+        <!-- 功能特性 -->
+        <div class="features">
+            <h3>✨ 系统特性</h3>
+            <ul>
+                <li>🎮 手机虚拟手柄控制</li>
+                <li>📡 局域网实时通信</li>
+                <li>⚡ 低延迟响应 (20Hz)</li>
+                <li>🔄 自动重连机制</li>
+                <li>📊 实时状态同步</li>
+                <li>🎨 科幻UI设计</li>
+                <li>🌐 跨平台支持</li>
+                <li>🔒 局域网安全连接</li>
+            </ul>
+        </div>
+
+        <!-- 使用说明 -->
+        <div class="features">
+            <h3>📖 快速开始</h3>
+            <ul style="grid-template-columns: 1fr;">
+                <li>确保手机和PC连接到同一WiFi网络</li>
+                <li>在PC上点击"启动游戏"按钮打开游戏</li>
+                <li>用手机扫描二维码或访问控制器链接</li>
+                <li>在手机上输入PC的IP地址并点击连接</li>
+                <li>连接成功后即可使用手机控制飞船</li>
+                <li>建议手机横屏使用以获得最佳体验</li>
+            </ul>
+        </div>
+
+        <div class="footer">
+            <p>🌟 Star Voyager v1.0 | 局域网手机控制系统</p>
+            <p style="margin-top: 10px;">
+                <a href="/diagnose.html" style="color: #ffcc00; text-decoration: none; margin: 0 10px;">🔍 连接诊断</a>
+                <a href="/test-connection.html" style="color: #00ffff; text-decoration: none; margin: 0 10px;">🔧 连接测试</a>
+                <a href="/status.html" style="color: #00ffff; text-decoration: none; margin: 0 10px;">📊 服务器状态</a>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // 生成星空背景
+        function createStars() {
+            const starsContainer = document.getElementById('stars');
+            for (let i = 0; i < 100; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 3 + 's';
+                starsContainer.appendChild(star);
+            }
+        }
+
+        // 获取本机IP和生成二维码
+        async function initPage() {
+            try {
+                // 从当前URL获取主机名
+                const hostname = window.location.hostname;
+                const port = window.location.port || '3000';
+                
+                // 更新IP显示
+                document.getElementById('local-ip').innerText = hostname;
+                
+                // 生成控制器URL（包含IP参数，方便自动填充）
+                const controllerURL = `http://${hostname}:${port}/controller.html?ip=${hostname}`;
+                document.getElementById('controller-url').innerText = controllerURL;
+                
+                // 生成二维码
+                new QRCode(document.getElementById('qrcode'), {
+                    text: controllerURL,
+                    width: 200,
+                    height: 200,
+                    colorDark: '#000000',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+                
+            } catch (e) {
+                console.error('初始化失败:', e);
+                document.getElementById('local-ip').innerText = '检测失败';
+                document.getElementById('controller-url').innerText = '无法生成URL';
+            }
+        }
+
+        // 复制URL到剪贴板
+        function copyURL(type) {
+            const hostname = window.location.hostname;
+            const port = window.location.port || '3000';
+            let url;
+            
+            if (type === 'controller') {
+                url = `http://${hostname}:${port}/controller.html?ip=${hostname}`;
+            } else {
+                url = `http://${hostname}:${port}/gamenew0110.html`;
+            }
+            
+            navigator.clipboard.writeText(url).then(() => {
+                const btn = event.target;
+                const originalText = btn.innerText;
+                btn.innerText = '✓ 已复制';
+                btn.style.background = 'rgba(0, 255, 0, 0.3)';
+                btn.style.borderColor = '#0f0';
+                
+                setTimeout(() => {
+                    btn.innerText = originalText;
+                    btn.style.background = 'rgba(0, 255, 255, 0.2)';
+                    btn.style.borderColor = '#00ffff';
+                }, 2000);
+            }).catch(err => {
+                alert('复制失败，请手动复制: ' + url);
+            });
+        }
+
+        // 页面加载时初始化
+        window.onload = () => {
+            createStars();
+            initPage();
+        };
+    </script>
+</body>
+</html>

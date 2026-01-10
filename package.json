@@ -1,0 +1,17 @@
+{
+  "name": "star-voyager-remote",
+  "version": "1.0.0",
+  "description": "星际漫游者 - 局域网手机控制系统",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js & node http-server.js",
+    "ws": "node server.js",
+    "http": "node http-server.js"
+  },
+  "keywords": ["game", "websocket", "remote-control"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.14.2"
+  }
+}
