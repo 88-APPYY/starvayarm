@@ -519,9 +519,9 @@ const spawnRate = 0.05; // 障碍物生成频率
 
 ## 📞 联系方式
 
-- **项目主页**: [GitHub Repository](https://github.com/yourusername/star-voyager)
-- **问题反馈**: [GitHub Issues](https://github.com/yourusername/star-voyager/issues)
-- **邮箱**: your.email@example.com
+- **项目主页**: [GitHub Repository](https://github.com/88-APPYY/star-voyager)
+- **问题反馈**: [GitHub Issues](https://github.com/88-APPYY/star-voyager/issues)
+- **邮箱**: wangz1224@foxmail.com
 
 ---
 
