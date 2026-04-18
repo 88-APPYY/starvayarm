@@ -939,6 +939,357 @@
         const worldHeight = 25;
         let mouseX = 0, mouseY = 0;
 
+        // === 对象池系统 (Object Pool System) ===
+        const ObjectPool = {
+            pools: {},
+            
+            // 初始化对象池
+            init: function() {
+                this.pools = {
+                    obstacles: { active: [], inactive: [], maxSize: 100, initialSize: 30 },
+                    playerBullets: { active: [], inactive: [], maxSize: 50, initialSize: 20 },
+                    enemyBullets: { active: [], inactive: [], maxSize: 30, initialSize: 10 },
+                    particles: { active: [], inactive: [], maxSize: 200, initialSize: 50 },
+                    enemies: { active: [], inactive: [], maxSize: 10, initialSize: 5 }
+                };
+                
+                // 预分配对象
+                this.preallocate();
+            },
+            
+            // 预分配对象到池中
+            preallocate: function() {
+                // 预分配陨石
+                for (let i = 0; i < this.pools.obstacles.initialSize; i++) {
+                    const obj = this.createObstacleTemplate();
+                    obj.visible = false;
+                    this.pools.obstacles.inactive.push(obj);
+                }
+                
+                // 预分配玩家子弹
+                for (let i = 0; i < this.pools.playerBullets.initialSize; i++) {
+                    const bullet = this.createPlayerBulletTemplate();
+                    bullet.visible = false;
+                    this.pools.playerBullets.inactive.push(bullet);
+                }
+                
+                // 预分配敌人子弹
+                for (let i = 0; i < this.pools.enemyBullets.initialSize; i++) {
+                    const bullet = this.createEnemyBulletTemplate();
+                    bullet.visible = false;
+                    this.pools.enemyBullets.inactive.push(bullet);
+                }
+                
+                // 预分配粒子
+                for (let i = 0; i < this.pools.particles.initialSize; i++) {
+                    const particle = this.createParticleTemplate();
+                    particle.visible = false;
+                    this.pools.particles.inactive.push(particle);
+                }
+                
+                // 预分配敌人
+                for (let i = 0; i < this.pools.enemies.initialSize; i++) {
+                    const enemy = this.createEnemyTemplate();
+                    enemy.visible = false;
+                    this.pools.enemies.inactive.push(enemy);
+                }
+            },
+            
+            // 创建陨石模板
+            createObstacleTemplate: function() {
+                const size = 1.5;
+                const geometry = new THREE.IcosahedronGeometry(size, 0);
+                const material = new THREE.MeshStandardMaterial({ 
+                    color: 0x885533, 
+                    roughness: 0.9, 
+                    flatShading: true 
+                });
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.userData = { 
+                    rotX: 0, 
+                    rotY: 0, 
+                    active: false, 
+                    radius: size, 
+                    hp: 1,
+                    originalSize: size
+                };
+                // 启用视距裁剪
+                mesh.frustumCulled = true;
+                return mesh;
+            },
+            
+            // 创建玩家子弹模板
+            createPlayerBulletTemplate: function() {
+                const geo = new THREE.CylinderGeometry(0.1, 0.1, 2);
+                geo.rotateX(Math.PI / 2);
+                const mat = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
+                const bullet = new THREE.Mesh(geo, mat);
+                bullet.userData = { 
+                    isEnemy: false, 
+                    active: false 
+                };
+                bullet.frustumCulled = true;
+                return bullet;
+            },
+            
+            // 创建敌人子弹模板
+            createEnemyBulletTemplate: function() {
+                const geo = new THREE.SphereGeometry(0.3);
+                const mat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+                const bullet = new THREE.Mesh(geo, mat);
+                bullet.userData = { 
+                    isEnemy: true, 
+                    vel: new THREE.Vector3(0, 0, 1),
+                    active: false 
+                };
+                bullet.frustumCulled = true;
+                return bullet;
+            },
+            
+            // 创建粒子模板
+            createParticleTemplate: function() {
+                const geo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+                const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.userData = { 
+                    vel: new THREE.Vector3(), 
+                    life: 0, 
+                    active: false 
+                };
+                mesh.frustumCulled = true;
+                return mesh;
+            },
+            
+            // 创建敌人模板
+            createEnemyTemplate: function() {
+                const container = new THREE.Group();
+                const geo = new THREE.TetrahedronGeometry(2);
+                const mat = new THREE.MeshStandardMaterial({ 
+                    color: 0xff0000, 
+                    roughness: 0.2 
+                });
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.rotation.z = Math.PI / 4;
+                container.add(mesh);
+                container.userData = { 
+                    type: 'alien_hostile', 
+                    active: false, 
+                    radius: 4,
+                    hp: 3,
+                    lastFire: 0
+                };
+                // 为组内所有对象启用视距裁剪
+                container.traverse((obj) => {
+                    if (obj.isMesh) obj.frustumCulled = true;
+                });
+                return container;
+            },
+            
+            // 从池中获取对象
+            acquire: function(poolName) {
+                const pool = this.pools[poolName];
+                if (!pool) return null;
+                
+                let obj;
+                if (pool.inactive.length > 0) {
+                    obj = pool.inactive.pop();
+                } else if (pool.active.length < pool.maxSize) {
+                    // 创建新对象
+                    switch(poolName) {
+                        case 'obstacles': obj = this.createObstacleTemplate(); break;
+                        case 'playerBullets': obj = this.createPlayerBulletTemplate(); break;
+                        case 'enemyBullets': obj = this.createEnemyBulletTemplate(); break;
+                        case 'particles': obj = this.createParticleTemplate(); break;
+                        case 'enemies': obj = this.createEnemyTemplate(); break;
+                    }
+                } else {
+                    // 池已满，复用最早的活跃对象
+                    if (pool.active.length > 0) {
+                        obj = pool.active.shift();
+                        this.releaseFromScene(obj);
+                    }
+                }
+                
+                if (obj) {
+                    obj.visible = true;
+                    obj.userData.active = true;
+                    pool.active.push(obj);
+                }
+                return obj;
+            },
+            
+            // 释放对象回池中
+            release: function(poolName, obj) {
+                const pool = this.pools[poolName];
+                if (!pool || !obj) return;
+                
+                obj.userData.active = false;
+                obj.visible = false;
+                
+                // 从活跃列表中移除
+                const idx = pool.active.indexOf(obj);
+                if (idx > -1) {
+                    pool.active.splice(idx, 1);
+                }
+                
+                // 添加到非活跃列表
+                pool.inactive.push(obj);
+                
+                // 从场景中移除
+                this.releaseFromScene(obj);
+            },
+            
+            // 从场景中移除对象
+            releaseFromScene: function(obj) {
+                if (obj.parent) {
+                    obj.parent.remove(obj);
+                }
+            },
+            
+            // 清理所有池
+            clearAll: function() {
+                Object.keys(this.pools).forEach(poolName => {
+                    const pool = this.pools[poolName];
+                    // 清理活跃对象
+                    pool.active.forEach(obj => {
+                        this.releaseFromScene(obj);
+                        obj.visible = false;
+                        obj.userData.active = false;
+                    });
+                    pool.inactive.push(...pool.active);
+                    pool.active.length = 0;
+                });
+            }
+        };
+
+        // === LOD 系统 (Level of Detail) ===
+        const LODSystem = {
+            // 创建 LOD 陨石
+            createLODObstacle: function(size) {
+                const lod = new THREE.LOD();
+                
+                // 高细节级别 (近距离)
+                const highGeo = new THREE.IcosahedronGeometry(size, 1);
+                const highMat = new THREE.MeshStandardMaterial({ 
+                    color: 0x885533, 
+                    roughness: 0.9, 
+                    flatShading: true 
+                });
+                const highMesh = new THREE.Mesh(highGeo, highMat);
+                highMesh.frustumCulled = true;
+                lod.addLevel(highMesh, 0);
+                
+                // 中细节级别
+                const midGeo = new THREE.IcosahedronGeometry(size, 0);
+                const midMat = new THREE.MeshStandardMaterial({ 
+                    color: 0x774422, 
+                    roughness: 0.95, 
+                    flatShading: true 
+                });
+                const midMesh = new THREE.Mesh(midGeo, midMat);
+                midMesh.frustumCulled = true;
+                lod.addLevel(midMesh, 30);
+                
+                // 低细节级别 (远距离)
+                const lowGeo = new THREE.OctahedronGeometry(size, 0);
+                const lowMat = new THREE.MeshLambertMaterial({ 
+                    color: 0x663311 
+                });
+                const lowMesh = new THREE.Mesh(lowGeo, lowMat);
+                lowMesh.frustumCulled = true;
+                lod.addLevel(lowMesh, 60);
+                
+                return lod;
+            },
+            
+            // 创建 LOD 星星背景
+            createLODStarField: function() {
+                // 使用 BufferGeometry 和 PointCloud 优化星星渲染
+                const geometry = new THREE.BufferGeometry();
+                const vertices = [];
+                const colors = [];
+                
+                // 创建多层星星
+                for (let i = 0; i < 3000; i++) {
+                    // 位置
+                    vertices.push(
+                        (Math.random() - 0.5) * 400,
+                        (Math.random() - 0.5) * 400,
+                        (Math.random() - 0.5) * 1000 - 500
+                    );
+                    
+                    // 颜色变化
+                    const brightness = 0.5 + Math.random() * 0.5;
+                    colors.push(brightness, brightness, brightness);
+                }
+                
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+                
+                // 使用 PointsMaterial 而不是基础材质
+                const material = new THREE.PointsMaterial({ 
+                    size: 0.5, 
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                
+                const starField = new THREE.Points(geometry, material);
+                starField.frustumCulled = true;
+                return starField;
+            }
+        };
+
+        // === 渲染优化系统 ===
+        const RenderOptimizer = {
+            // 初始化优化设置
+            init: function(renderer, scene) {
+                // 渲染器优化
+                renderer.shadowMap.enabled = false; // 禁用阴影以提高性能
+                renderer.outputEncoding = THREE.sRGBEncoding;
+                renderer.toneMapping = THREE.NoToneMapping;
+                
+                // 场景优化
+                scene.matrixAutoUpdate = false; // 禁用自动矩阵更新，手动控制
+                
+                // 设置视距裁剪距离
+                camera.far = 500; // 减少远裁剪距离
+                camera.updateProjectionMatrix();
+                
+                console.log('RenderOptimizer: 优化已启用');
+            },
+            
+            // 优化材质
+            optimizeMaterial: function(material) {
+                // 禁用不必要的材质特性
+                if (material.isMeshStandardMaterial) {
+                    material.envMapIntensity = 0; // 禁用环境贴图
+                    material.metalness = 0; // 简化金属度计算
+                }
+                
+                // 确保材质正确设置
+                material.needsUpdate = false;
+                
+                return material;
+            },
+            
+            // 优化网格
+            optimizeMesh: function(mesh) {
+                // 启用视距裁剪
+                mesh.frustumCulled = true;
+                
+                // 禁用不必要的矩阵更新
+                mesh.matrixAutoUpdate = false;
+                
+                // 计算边界框以帮助视距裁剪
+                if (mesh.geometry) {
+                    mesh.geometry.computeBoundingSphere();
+                }
+                
+                return mesh;
+            }
+        };
+
         // --- 初始化 Three.js ---
         function init3D() {
             const container = document.getElementById('game-container');
@@ -946,14 +1297,14 @@
             scene = new THREE.Scene();
             scene.fog = new THREE.FogExp2(0x000000, 0.02);
 
-            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 500);
             camera.position.z = 20;
             camera.position.y = 5;
             camera.lookAt(0, 0, -20);
 
             renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
             renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // 限制像素比以提高性能
             container.appendChild(renderer.domElement);
 
             const ambientLight = new THREE.AmbientLight(0x404040);
@@ -966,6 +1317,12 @@
             const engineLight = new THREE.PointLight(0x00ffff, 2, 20);
             engineLight.name = "EngineLight"; 
             scene.add(engineLight);
+
+            // 初始化对象池
+            ObjectPool.init();
+            
+            // 初始化渲染优化
+            RenderOptimizer.init(renderer, scene);
 
             createStarField();
 
@@ -980,18 +1337,8 @@
 
         function createStarField() {
             if(starField) scene.remove(starField);
-            const geometry = new THREE.BufferGeometry();
-            const vertices = [];
-            for (let i = 0; i < 3000; i++) {
-                vertices.push(
-                    (Math.random() - 0.5) * 400,
-                    (Math.random() - 0.5) * 400,
-                    (Math.random() - 0.5) * 1000 - 500
-                );
-            }
-            geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-            const material = new THREE.PointsMaterial({ color: 0xffffff, size: 0.5 });
-            starField = new THREE.Points(geometry, material);
+            // 使用优化的 LOD 星星背景
+            starField = LODSystem.createLODStarField();
             scene.add(starField);
         }
 
@@ -1150,13 +1497,35 @@
 
         // --- 游戏物体管理 ---
         function createObstacle(zPos) {
+            // 从对象池获取陨石
+            const mesh = ObjectPool.acquire('obstacles');
+            if (!mesh) return;
+            
             const size = Math.random() * 2 + 1;
-            const geometry = new THREE.IcosahedronGeometry(size, 0);
-            const material = new THREE.MeshStandardMaterial({ color: 0x885533, roughness: 0.9, flatShading: true });
-            const mesh = new THREE.Mesh(geometry, material);
+            
+            // 重置和配置陨石属性
             mesh.position.set((Math.random() - 0.5) * worldWidth, (Math.random() - 0.5) * worldHeight, zPos);
-            mesh.userData = { rotX: Math.random() * 0.05, rotY: Math.random() * 0.05, active: true, radius: size, hp: Math.floor(size) };
-            scene.add(mesh);
+            
+            // 随机缩放
+            const scale = size / mesh.userData.originalSize;
+            mesh.scale.set(scale, scale, scale);
+            
+            // 重置 userData
+            mesh.userData.rotX = Math.random() * 0.05;
+            mesh.userData.rotY = Math.random() * 0.05;
+            mesh.userData.active = true;
+            mesh.userData.radius = size;
+            mesh.userData.hp = Math.floor(size);
+            
+            // 启用视距裁剪
+            mesh.frustumCulled = true;
+            
+            // 添加到场景（如果还没有）
+            if (!mesh.parent) {
+                scene.add(mesh);
+            }
+            
+            // 添加到活跃列表
             obstacles.push(mesh);
         }
 
@@ -1191,13 +1560,41 @@
         }
 
         function createParticleExplosion(position, color, count = 10) {
-            const geo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
-            const mat = new THREE.MeshBasicMaterial({ color: color });
-            for(let i=0; i<count; i++) {
-                const mesh = new THREE.Mesh(geo, mat);
+            // 限制最大粒子数量
+            const actualCount = Math.min(count, 50);
+            
+            for(let i = 0; i < actualCount; i++) {
+                // 从对象池获取粒子
+                const mesh = ObjectPool.acquire('particles');
+                if (!mesh) continue;
+                
+                // 重置粒子属性
                 mesh.position.copy(position);
-                mesh.userData = { vel: new THREE.Vector3((Math.random()-0.5)*10, (Math.random()-0.5)*10, (Math.random()-0.5)*10), life: 1.0 };
-                scene.add(mesh);
+                mesh.visible = true;
+                mesh.scale.set(1, 1, 1);
+                
+                // 设置速度和生命周期
+                mesh.userData.vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 10, 
+                    (Math.random() - 0.5) * 10, 
+                    (Math.random() - 0.5) * 10
+                );
+                mesh.userData.life = 1.0;
+                mesh.userData.active = true;
+                
+                // 更新材质颜色
+                if (mesh.material && mesh.material.color) {
+                    mesh.material.color.set(color);
+                }
+                
+                // 启用视距裁剪
+                mesh.frustumCulled = true;
+                
+                // 添加到场景（如果还没有）
+                if (!mesh.parent) {
+                    scene.add(mesh);
+                }
+                
                 particles.push(mesh);
             }
             AudioSys.explode();
@@ -1223,15 +1620,25 @@
             GAME_STATE.current.ammo -= 1;
 
             const fireBullet = (offsetX = 0) => {
-                const geo = new THREE.CylinderGeometry(0.1, 0.1, 2);
-                geo.rotateX(Math.PI / 2);
-                const mat = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
-                const bullet = new THREE.Mesh(geo, mat);
+                // 从对象池获取玩家子弹
+                const bullet = ObjectPool.acquire('playerBullets');
+                if (!bullet) return;
+                
                 bullet.position.copy(ship.position);
                 bullet.position.x += offsetX;
                 bullet.position.z -= 2; 
-                bullet.userData = { isEnemy: false }; // Player bullet
-                scene.add(bullet);
+                bullet.userData.isEnemy = false;
+                bullet.userData.active = true;
+                bullet.visible = true;
+                
+                // 启用视距裁剪
+                bullet.frustumCulled = true;
+                
+                // 添加到场景（如果还没有）
+                if (!bullet.parent) {
+                    scene.add(bullet);
+                }
+                
                 bullets.push(bullet);
             };
 
@@ -1425,13 +1832,17 @@
             for(let i=obstacles.length-1; i>=0; i--) {
                 const obj = obstacles[i];
                 if (!obj.userData.active) {
-                    scene.remove(obj);
+                    // 释放回对象池
+                    ObjectPool.release('obstacles', obj);
                     obstacles.splice(i, 1);
                     continue;
                 }
                 obj.position.z += speed * delta;
                 obj.rotation.x += obj.userData.rotX;
                 obj.rotation.y += obj.userData.rotY;
+                
+                // 手动更新矩阵
+                obj.updateMatrix();
 
                 if (ship && obj.position.z > ship.position.z - 3 && obj.position.z < ship.position.z + 3) {
                     if (ship.position.distanceTo(obj.position) < obj.userData.radius + 1) {
@@ -1470,18 +1881,27 @@
                         // Shoot Logic
                         if (Date.now() - (ev.userData.lastFire || 0) > 2000 && ev.position.z > -50 && ev.position.z < -10) {
                             ev.userData.lastFire = Date.now();
-                            // Fire Enemy Bullet
-                            const geo = new THREE.SphereGeometry(0.3);
-                            const mat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-                            const bullet = new THREE.Mesh(geo, mat);
+                            // 从对象池获取敌人子弹
+                            const bullet = ObjectPool.acquire('enemyBullets');
+                            if (!bullet) return;
+                            
                             bullet.position.copy(ev.position);
-                            bullet.userData = { isEnemy: true, vel: new THREE.Vector3(0,0,1).multiplyScalar(30) }; // Shoot towards player (approx Z)
+                            bullet.userData.isEnemy = true;
+                            bullet.userData.active = true;
+                            bullet.visible = true;
                             
                             // Aim at player
                             const dir = new THREE.Vector3().subVectors(ship.position, ev.position).normalize();
                             bullet.userData.vel = dir.multiplyScalar(40);
                             
-                            scene.add(bullet);
+                            // 启用视距裁剪
+                            bullet.frustumCulled = true;
+                            
+                            // 添加到场景（如果还没有）
+                            if (!bullet.parent) {
+                                scene.add(bullet);
+                            }
+                            
                             bullets.push(bullet);
                             AudioSys.shoot(true);
                         }
@@ -1498,17 +1918,20 @@
                 
                 if (b.userData.isEnemy) {
                     b.position.add(b.userData.vel.clone().multiplyScalar(delta));
+                    b.updateMatrix();
                     
                     // Collision with Player
                     if (ship && b.position.distanceTo(ship.position) < 2) {
                         handleCrash();
                         createParticleExplosion(b.position, 0xff0000, 5);
-                        scene.remove(b);
+                        // 释放回对象池
+                        ObjectPool.release('enemyBullets', b);
                         bullets.splice(i, 1);
                         continue;
                     }
                 } else {
                     b.position.z -= 50 * delta; // Player bullet speed
+                    b.updateMatrix();
                     
                     // Collision with Obstacles
                     let hit = false;
@@ -1549,7 +1972,8 @@
                     }
 
                     if (hit || b.position.z < -100) {
-                        scene.remove(b);
+                        // 释放回对象池
+                        ObjectPool.release('playerBullets', b);
                         bullets.splice(i, 1);
                         continue;
                     }
@@ -1557,7 +1981,7 @@
                 
                 // Cleanup enemy bullets
                 if (b.userData.isEnemy && b.position.z > 30) {
-                    scene.remove(b);
+                    ObjectPool.release('enemyBullets', b);
                     bullets.splice(i, 1);
                 }
             }
@@ -1570,8 +1994,11 @@
                 p.position.add(p.userData.vel.clone().multiplyScalar(delta));
                 p.rotation.x += delta * 5;
                 p.scale.multiplyScalar(0.95);
+                p.updateMatrix();
+                
                 if (p.userData.life <= 0) {
-                    scene.remove(p);
+                    // 释放回对象池
+                    ObjectPool.release('particles', p);
                     particles.splice(i, 1);
                 }
             }
@@ -1708,12 +2135,17 @@
                 GAME_STATE.isCountingDown = false;
                 document.getElementById('hud').classList.remove('hidden');
                 
-                // Clear scene
-                obstacles.forEach(o => scene.remove(o));
-                bullets.forEach(b => scene.remove(b));
-                particles.forEach(p => scene.remove(p));
+                // 使用对象池清理所有对象
+                ObjectPool.clearAll();
+                
+                // 清空数组引用
+                obstacles.length = 0; 
+                bullets.length = 0; 
+                particles.length = 0; 
+                
+                // 清理事件对象
                 events.forEach(e => scene.remove(e));
-                obstacles.length = 0; bullets.length = 0; particles.length = 0; events.length = 0;
+                events.length = 0;
 
                 GAME_STATE.isPlaying = true;
                 AudioSys.startBGM('flight');
