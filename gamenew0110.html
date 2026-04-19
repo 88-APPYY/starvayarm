@@ -395,7 +395,7 @@
         /* Level Indicator */
         #level-indicator {
             position: absolute;
-            top: 20px;
+            top: 70px;
             left: 50%;
             transform: translateX(-50%);
             font-size: 1.2rem;
@@ -405,6 +405,8 @@
             border-radius: 20px;
             border: 1px solid #ffcc00;
             box-shadow: 0 0 10px #ffcc00;
+            z-index: 15;
+            pointer-events: none;
         }
 
     </style>
@@ -443,9 +445,11 @@
             </div>
         </div>
 
+        <!-- Level Indicator (separate from HUD to prevent overlap) -->
+        <div id="level-indicator" class="hidden">SECTOR 1</div>
+        
         <!-- HUD (Top of screen during game) -->
         <div id="hud" class="hidden">
-            <div id="level-indicator">SECTOR 1</div>
             <div class="hud-panel">
                 <div>燃料 (FUEL)</div>
                 <div class="bar-container">
@@ -638,25 +642,49 @@
             bgmOsc: null,
             bgmGain: null,
             canPlayAudio: false,
+            userInteracted: false,
             
             init: function() {
                 if (!this.ctx) {
                     this.ctx = new (window.AudioContext || window.webkitAudioContext)();
                 }
-                // Try to resume AudioContext if it's suspended
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume().then(() => {
+                
+                // Add click event listener to detect user interaction
+                const resumeAudio = () => {
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().then(() => {
+                            this.canPlayAudio = true;
+                            this.userInteracted = true;
+                        }).catch(() => {
+                            this.canPlayAudio = false;
+                        });
+                    } else if (this.ctx && this.ctx.state === 'running') {
                         this.canPlayAudio = true;
-                    }).catch(() => {
-                        this.canPlayAudio = false;
-                    });
-                } else {
+                        this.userInteracted = true;
+                    }
+                    // Remove event listener after first interaction
+                    document.removeEventListener('click', resumeAudio);
+                    document.removeEventListener('touchstart', resumeAudio);
+                };
+                
+                document.addEventListener('click', resumeAudio);
+                document.addEventListener('touchstart', resumeAudio);
+                
+                // Check initial state
+                if (this.ctx.state === 'running') {
                     this.canPlayAudio = true;
+                    this.userInteracted = true;
+                } else {
+                    this.canPlayAudio = false;
+                    this.userInteracted = false;
                 }
             },
             
             // Check if AudioContext is ready and game is in appropriate state
-            isReady: function(requireGameState = false) {
+            isReady: function(requireGameState = false, requireUserInteraction = true) {
+                // If requireUserInteraction is true, only play after user interaction
+                if (requireUserInteraction && !this.userInteracted) return false;
+                
                 if (!this.ctx || !this.canPlayAudio) return false;
                 if (this.ctx.state !== 'running') {
                     // Try to resume
@@ -670,8 +698,8 @@
                 return true;
             },
 
-            playTone: function(freq, type, duration, vol = 0.1, requireGameState = false) {
-                if (!this.isReady(requireGameState)) return;
+            playTone: function(freq, type, duration, vol = 0.1, requireGameState = false, requireUserInteraction = true) {
+                if (!this.isReady(requireGameState, requireUserInteraction)) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 
@@ -689,7 +717,7 @@
             },
 
             shoot: function(isEnemy = false) {
-                if (!this.isReady(true)) return;
+                if (!this.isReady(true, true)) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = isEnemy ? 'square' : 'sawtooth';
@@ -706,7 +734,7 @@
             },
 
             explode: function() {
-                if (!this.isReady(true)) return;
+                if (!this.isReady(true, true)) return;
                 const bufferSize = this.ctx.sampleRate * 0.5;
                 const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
                 const data = buffer.getChannelData(0);
@@ -730,21 +758,21 @@
             },
 
             collect: function(isGem) {
-                if (!this.isReady(true)) return;
+                if (!this.isReady(true, true)) return;
                 if (isGem) {
-                    this.playTone(1200, 'sine', 0.1, 0.1, true);
+                    this.playTone(1200, 'sine', 0.1, 0.1, true, true);
                     setTimeout(() => {
-                        if (this.isReady(true)) {
-                            this.playTone(1800, 'sine', 0.2, 0.1, true);
+                        if (this.isReady(true, true)) {
+                            this.playTone(1800, 'sine', 0.2, 0.1, true, true);
                         }
                     }, 100);
                 } else {
-                    this.playTone(600, 'square', 0.1, 0.05, true);
+                    this.playTone(600, 'square', 0.1, 0.05, true, true);
                 }
             },
 
             alert: function() {
-                if (!this.isReady(true)) return;
+                if (!this.isReady(true, true)) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = 'sawtooth';
@@ -759,48 +787,49 @@
             },
 
             warp: function() {
-                if (!this.isReady(true)) return;
-                this.playTone(200, 'sine', 1.0, 0.3, true);
+                if (!this.isReady(true, true)) return;
+                this.playTone(200, 'sine', 1.0, 0.3, true, true);
                 setTimeout(() => {
-                    if (this.isReady(true)) {
-                        this.playTone(1500, 'square', 0.5, 0.1, true);
+                    if (this.isReady(true, true)) {
+                        this.playTone(1500, 'square', 0.5, 0.1, true, true);
                     }
                 }, 800);
             },
 
             trade: function() {
-                if (!this.isReady(true)) return;
-                this.playTone(800, 'sine', 0.1, 0.2, true);
+                if (!this.isReady(true, true)) return;
+                this.playTone(800, 'sine', 0.1, 0.2, true, true);
                 setTimeout(() => {
-                    if (this.isReady(true)) {
-                        this.playTone(1200, 'sine', 0.3, 0.2, true);
+                    if (this.isReady(true, true)) {
+                        this.playTone(1200, 'sine', 0.3, 0.2, true, true);
                     }
                 }, 200);
             },
 
             levelUp: function() {
-                if (!this.isReady(false)) return;
+                if (!this.isReady(false, true)) return;
                 [440, 554, 659, 880].forEach((freq, i) => {
                     setTimeout(() => {
-                        if (this.isReady(false)) {
-                            this.playTone(freq, 'sine', 0.3, 0.2, false);
+                        if (this.isReady(false, true)) {
+                            this.playTone(freq, 'sine', 0.3, 0.2, false, true);
                         }
                     }, i * 100);
                 });
             },
 
             countdownBeep: function(isFinal) {
-                if (!this.isReady(false)) return;
+                if (!this.isReady(false, true)) return;
                 if(isFinal) {
-                     this.playTone(880, 'square', 0.5, 0.2, false); 
+                     this.playTone(880, 'square', 0.5, 0.2, false, true); 
                 } else {
-                     this.playTone(440, 'square', 0.2, 0.1, false); 
+                     this.playTone(440, 'square', 0.2, 0.1, false, true); 
                 }
             },
 
             startBGM: function(mode) {
                 this.stopBGM();
-                if (!this.isReady(false)) return;
+                // BGM requires user interaction but not game state (can play in hangar)
+                if (!this.isReady(false, true)) return;
                 
                 this.bgmOsc = this.ctx.createOscillator();
                 this.bgmGain = this.ctx.createGain();
@@ -1746,7 +1775,8 @@
                         `;
                         
                         div.onclick = () => {
-                            AudioSys.playTone(400, 'sine', 0.05);
+                            // Config UI click sound: requires user interaction but not game state
+                            AudioSys.playTone(400, 'sine', 0.05, 0.1, false, true);
                             container.querySelectorAll('.part-option').forEach(el => el.classList.remove('selected'));
                             div.classList.add('selected');
                             GAME_STATE.config[category] = item;
@@ -1846,6 +1876,7 @@
 
                 GAME_STATE.isCountingDown = false;
                 document.getElementById('hud').classList.remove('hidden');
+                document.getElementById('level-indicator').classList.remove('hidden');
                 
                 // Clear scene
                 obstacles.forEach(o => scene.remove(o));
@@ -1890,6 +1921,7 @@
 
                 document.getElementById('levelup-screen').classList.remove('hidden');
                 document.getElementById('hud').classList.add('hidden');
+                document.getElementById('level-indicator').classList.add('hidden');
             },
 
             applySkill: function(skill) {
@@ -1916,6 +1948,7 @@
             nextLevel: function() {
                 document.getElementById('levelup-screen').classList.add('hidden');
                 document.getElementById('hud').classList.remove('hidden');
+                document.getElementById('level-indicator').classList.remove('hidden');
                 
                 GAME_STATE.current.level++;
                 GAME_STATE.current.targetDistance += (50); 
@@ -1935,6 +1968,7 @@
                 document.getElementById('gameover-screen').classList.add('hidden');
                 document.getElementById('hangar-screen').classList.remove('hidden');
                 document.getElementById('hud').classList.add('hidden');
+                document.getElementById('level-indicator').classList.add('hidden');
                 document.getElementById('webcam-hud').style.display = 'none'; 
                 GAME_STATE.isPlaying = false;
                 AudioSys.startBGM('hangar');
@@ -1981,8 +2015,8 @@
             AudioSys.stopBGM();
             
             // Only play end tone if AudioContext is ready, and don't require game state
-            if (AudioSys.isReady(false)) {
-                AudioSys.playTone(100, 'sawtooth', 1.0, 0.1, false);
+            if (AudioSys.isReady(false, true)) {
+                AudioSys.playTone(100, 'sawtooth', 1.0, 0.1, false, true);
             }
             
             // Clear scene to prevent collisions in next game
@@ -2002,6 +2036,7 @@
             document.getElementById('final-gems').innerText = GAME_STATE.current.gems;
             
             document.getElementById('hud').classList.add('hidden');
+            document.getElementById('level-indicator').classList.add('hidden');
             document.getElementById('gameover-screen').classList.remove('hidden');
         }
 
