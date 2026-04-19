@@ -637,15 +637,41 @@
             ctx: null,
             bgmOsc: null,
             bgmGain: null,
+            canPlayAudio: false,
             
             init: function() {
                 if (!this.ctx) {
                     this.ctx = new (window.AudioContext || window.webkitAudioContext)();
                 }
+                // Try to resume AudioContext if it's suspended
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume().then(() => {
+                        this.canPlayAudio = true;
+                    }).catch(() => {
+                        this.canPlayAudio = false;
+                    });
+                } else {
+                    this.canPlayAudio = true;
+                }
+            },
+            
+            // Check if AudioContext is ready and game is in appropriate state
+            isReady: function(requireGameState = false) {
+                if (!this.ctx || !this.canPlayAudio) return false;
+                if (this.ctx.state !== 'running') {
+                    // Try to resume
+                    this.ctx.resume().catch(() => {});
+                    return false;
+                }
+                // If requireGameState is true, only play when game is playing, counting down, or leveling up
+                if (requireGameState) {
+                    return GAME_STATE.isPlaying || GAME_STATE.isCountingDown || GAME_STATE.isLevelingUp;
+                }
+                return true;
             },
 
-            playTone: function(freq, type, duration, vol = 0.1) {
-                if (!this.ctx) return;
+            playTone: function(freq, type, duration, vol = 0.1, requireGameState = false) {
+                if (!this.isReady(requireGameState)) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 
@@ -663,7 +689,7 @@
             },
 
             shoot: function(isEnemy = false) {
-                if (!this.ctx) return;
+                if (!this.isReady(true)) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = isEnemy ? 'square' : 'sawtooth';
@@ -680,7 +706,7 @@
             },
 
             explode: function() {
-                if (!this.ctx) return;
+                if (!this.isReady(true)) return;
                 const bufferSize = this.ctx.sampleRate * 0.5;
                 const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
                 const data = buffer.getChannelData(0);
@@ -704,17 +730,21 @@
             },
 
             collect: function(isGem) {
-                if (!this.ctx) return;
+                if (!this.isReady(true)) return;
                 if (isGem) {
-                    this.playTone(1200, 'sine', 0.1, 0.1);
-                    setTimeout(() => this.playTone(1800, 'sine', 0.2, 0.1), 100);
+                    this.playTone(1200, 'sine', 0.1, 0.1, true);
+                    setTimeout(() => {
+                        if (this.isReady(true)) {
+                            this.playTone(1800, 'sine', 0.2, 0.1, true);
+                        }
+                    }, 100);
                 } else {
-                    this.playTone(600, 'square', 0.1, 0.05);
+                    this.playTone(600, 'square', 0.1, 0.05, true);
                 }
             },
 
             alert: function() {
-                if (!this.ctx) return;
+                if (!this.isReady(true)) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = 'sawtooth';
@@ -729,36 +759,48 @@
             },
 
             warp: function() {
-                if (!this.ctx) return;
-                this.playTone(200, 'sine', 1.0, 0.3);
-                setTimeout(() => this.playTone(1500, 'square', 0.5, 0.1), 800);
+                if (!this.isReady(true)) return;
+                this.playTone(200, 'sine', 1.0, 0.3, true);
+                setTimeout(() => {
+                    if (this.isReady(true)) {
+                        this.playTone(1500, 'square', 0.5, 0.1, true);
+                    }
+                }, 800);
             },
 
             trade: function() {
-                if (!this.ctx) return;
-                this.playTone(800, 'sine', 0.1, 0.2);
-                setTimeout(() => this.playTone(1200, 'sine', 0.3, 0.2), 200);
+                if (!this.isReady(true)) return;
+                this.playTone(800, 'sine', 0.1, 0.2, true);
+                setTimeout(() => {
+                    if (this.isReady(true)) {
+                        this.playTone(1200, 'sine', 0.3, 0.2, true);
+                    }
+                }, 200);
             },
 
             levelUp: function() {
-                if (!this.ctx) return;
+                if (!this.isReady(false)) return;
                 [440, 554, 659, 880].forEach((freq, i) => {
-                    setTimeout(() => this.playTone(freq, 'sine', 0.3, 0.2), i * 100);
+                    setTimeout(() => {
+                        if (this.isReady(false)) {
+                            this.playTone(freq, 'sine', 0.3, 0.2, false);
+                        }
+                    }, i * 100);
                 });
             },
 
             countdownBeep: function(isFinal) {
-                if (!this.ctx) return;
+                if (!this.isReady(false)) return;
                 if(isFinal) {
-                     this.playTone(880, 'square', 0.5, 0.2); 
+                     this.playTone(880, 'square', 0.5, 0.2, false); 
                 } else {
-                     this.playTone(440, 'square', 0.2, 0.1); 
+                     this.playTone(440, 'square', 0.2, 0.1, false); 
                 }
             },
 
             startBGM: function(mode) {
                 this.stopBGM();
-                if (!this.ctx) return;
+                if (!this.isReady(false)) return;
                 
                 this.bgmOsc = this.ctx.createOscillator();
                 this.bgmGain = this.ctx.createGain();
@@ -1258,7 +1300,8 @@
         }
 
         function onDocumentMouseMove(event) {
-            if (!HandSys.isReady && !RemoteControl.isConnected) {
+            // Only update mouse position when game is actually playing
+            if (GAME_STATE.isPlaying && !HandSys.isReady && !RemoteControl.isConnected) {
                 mouseX = (event.clientX / window.innerWidth) * 2 - 1;
                 mouseY = -(event.clientY / window.innerHeight) * 2 + 1;
             }
@@ -1289,116 +1332,119 @@
             ship.rotation.z = -(ship.position.x - targetX) * 0.1; 
             ship.rotation.x = (ship.position.y - targetY) * 0.05;
 
-            // Interaction with Events (Gravity etc)
-            events.forEach(ev => {
-                if (!ev.userData.active) return;
-                const dist = ship.position.distanceTo(ev.position);
-                const shipRadius = getShipCollisionRadius();
-                
-                // Enhanced range for event interactions
-                if (dist < 50 && ev.position.z < ship.position.z + 10 && ev.position.z > ship.position.z - 80) {
-                    const dir = new THREE.Vector3().subVectors(ev.position, ship.position).normalize();
+            // Only interact with events when game is actually playing
+            if (GAME_STATE.isPlaying && !GAME_STATE.isLevelingUp) {
+                // Interaction with Events (Gravity etc)
+                events.forEach(ev => {
+                    if (!ev.userData.active) return;
+                    const dist = ship.position.distanceTo(ev.position);
+                    const shipRadius = getShipCollisionRadius();
                     
-                    if (ev.userData.type === 'blackhole') {
-                        // Enhanced blackhole gravity with stronger pull and visual feedback
-                        const blackholeRadius = 3; // Blackhole sphere radius
-                        const eventHorizon = blackholeRadius + shipRadius;
-                        const gravityRange = 40; // Increased range
+                    // Enhanced range for event interactions
+                    if (dist < 50 && ev.position.z < ship.position.z + 10 && ev.position.z > ship.position.z - 80) {
+                        const dir = new THREE.Vector3().subVectors(ev.position, ship.position).normalize();
                         
-                        // Stronger gravity force that increases as you get closer
-                        const force = 80.0 / (dist * dist + 0.5) * delta * 1.5;
-                        
-                        // Apply gravity to all axes
-                        ship.position.add(dir.multiplyScalar(force));
-                        
-                        // Stronger rotation effect
-                        ship.rotation.z += force * 3;
-                        ship.rotation.x += (Math.random() - 0.5) * force * 0.5;
-                        
-                        // Show visual feedback when in gravity field
-                        if (dist < gravityRange && dist > eventHorizon) {
-                            if (Math.random() < 0.02) {
-                                showFloatText("引力异常!", ship.position.clone().add(new THREE.Vector3(0, 2, 0)), '#ff4400');
+                        if (ev.userData.type === 'blackhole') {
+                            // Enhanced blackhole gravity with stronger pull and visual feedback
+                            const blackholeRadius = 3; // Blackhole sphere radius
+                            const eventHorizon = blackholeRadius + shipRadius;
+                            const gravityRange = 40; // Increased range
+                            
+                            // Stronger gravity force that increases as you get closer
+                            const force = 80.0 / (dist * dist + 0.5) * delta * 1.5;
+                            
+                            // Apply gravity to all axes
+                            ship.position.add(dir.multiplyScalar(force));
+                            
+                            // Stronger rotation effect
+                            ship.rotation.z += force * 3;
+                            ship.rotation.x += (Math.random() - 0.5) * force * 0.5;
+                            
+                            // Show visual feedback when in gravity field
+                            if (dist < gravityRange && dist > eventHorizon) {
+                                if (Math.random() < 0.02) {
+                                    showFloatText("引力异常!", ship.position.clone().add(new THREE.Vector3(0, 2, 0)), '#ff4400');
+                                }
                             }
-                        }
-                        
-                        // Collision with blackhole (event horizon)
-                        if (dist < eventHorizon) {
-                            handleCrash();
-                            createParticleExplosion(ship.position, 0xff0000, 50);
-                        }
-                    } else if (ev.userData.type === 'whitehole') {
-                        const whiteholeRadius = 2.5;
-                        const eventHorizon = whiteholeRadius + shipRadius;
-                        
-                        // Enhanced repulsion force
-                        const force = 60.0 / (dist * dist + 0.5) * delta * 1.5;
-                        ship.position.sub(dir.multiplyScalar(force));
-                        
-                        // Visual feedback
-                        if (dist < 30 && Math.random() < 0.02) {
-                            showFloatText("排斥力场", ship.position.clone().add(new THREE.Vector3(0, 2, 0)), '#ffffff');
-                        }
-                        
-                        // Collision with whitehole
-                        if (dist < eventHorizon) {
-                            // Whitehole pushes you away violently instead of damaging
-                            const strongForce = 20 * delta;
-                            ship.position.sub(dir.multiplyScalar(strongForce));
-                        }
-                    } else if (ev.userData.type === 'wormhole') {
-                        const wormholeRadius = 3;
-                        const triggerDistance = wormholeRadius + shipRadius;
-                        
-                        if (dist < triggerDistance) {
-                            AudioSys.warp();
                             
-                            // Visual Effect
-                            document.getElementById('speed-lines').style.opacity = 1;
-                            setTimeout(() => document.getElementById('speed-lines').style.opacity = 0, 1000);
-                            
-                            GAME_STATE.current.distance += 20;
-                            showFloatText("时空折跃 +20LY", ship.position, '#00ffff');
-                            ev.userData.active = false;
-                            scene.remove(ev);
-                        }
-                    } else if (ev.userData.type === 'neutron_star') {
-                        const neutronStarRadius = 2;
-                        const effectRange = 10; // Increased range
-                        
-                        if (dist < effectRange) {
-                            // Healing effect scales with distance (closer = stronger)
-                            const distanceFactor = Math.max(0.2, 1 - (dist / effectRange));
-                            
-                            GAME_STATE.current.fuel = Math.min(
-                                GAME_STATE.current.maxFuel, 
-                                GAME_STATE.current.fuel + 100 * delta * distanceFactor
-                            );
-                            GAME_STATE.current.ammo = Math.min(
-                                GAME_STATE.current.maxAmmo, 
-                                GAME_STATE.current.ammo + 50 * delta * distanceFactor
-                            );
-                            
-                            if(Math.random() < 0.1) {
-                                showFloatText("充能中...", ship.position.clone().add(new THREE.Vector3(0, 2, 0)), '#00ffff');
+                            // Collision with blackhole (event horizon)
+                            if (dist < eventHorizon) {
+                                handleCrash();
+                                createParticleExplosion(ship.position, 0xff0000, 50);
                             }
-                        }
-                    } else if (ev.userData.type === 'alien_friendly') {
-                        const alienRadius = 2;
-                        const triggerDistance = alienRadius + shipRadius;
-                        
-                        if (dist < triggerDistance) {
-                            AudioSys.trade();
-                            GAME_STATE.current.gems += 5;
-                            GAME_STATE.current.fuel += 20;
-                            showFloatText("交易成功: +5宝石 +20燃料", ship.position, '#00ff00');
-                            ev.userData.active = false; // leave
-                            // Alien flies away fast
-                            ev.position.y += 20;
+                        } else if (ev.userData.type === 'whitehole') {
+                            const whiteholeRadius = 2.5;
+                            const eventHorizon = whiteholeRadius + shipRadius;
+                            
+                            // Enhanced repulsion force
+                            const force = 60.0 / (dist * dist + 0.5) * delta * 1.5;
+                            ship.position.sub(dir.multiplyScalar(force));
+                            
+                            // Visual feedback
+                            if (dist < 30 && Math.random() < 0.02) {
+                                showFloatText("排斥力场", ship.position.clone().add(new THREE.Vector3(0, 2, 0)), '#ffffff');
+                            }
+                            
+                            // Collision with whitehole
+                            if (dist < eventHorizon) {
+                                // Whitehole pushes you away violently instead of damaging
+                                const strongForce = 20 * delta;
+                                ship.position.sub(dir.multiplyScalar(strongForce));
+                            }
+                        } else if (ev.userData.type === 'wormhole') {
+                            const wormholeRadius = 3;
+                            const triggerDistance = wormholeRadius + shipRadius;
+                            
+                            if (dist < triggerDistance) {
+                                AudioSys.warp();
+                                
+                                // Visual Effect
+                                document.getElementById('speed-lines').style.opacity = 1;
+                                setTimeout(() => document.getElementById('speed-lines').style.opacity = 0, 1000);
+                                
+                                GAME_STATE.current.distance += 20;
+                                showFloatText("时空折跃 +20LY", ship.position, '#00ffff');
+                                ev.userData.active = false;
+                                scene.remove(ev);
+                            }
+                        } else if (ev.userData.type === 'neutron_star') {
+                            const neutronStarRadius = 2;
+                            const effectRange = 10; // Increased range
+                            
+                            if (dist < effectRange) {
+                                // Healing effect scales with distance (closer = stronger)
+                                const distanceFactor = Math.max(0.2, 1 - (dist / effectRange));
+                                
+                                GAME_STATE.current.fuel = Math.min(
+                                    GAME_STATE.current.maxFuel, 
+                                    GAME_STATE.current.fuel + 100 * delta * distanceFactor
+                                );
+                                GAME_STATE.current.ammo = Math.min(
+                                    GAME_STATE.current.maxAmmo, 
+                                    GAME_STATE.current.ammo + 50 * delta * distanceFactor
+                                );
+                                
+                                if(Math.random() < 0.1) {
+                                    showFloatText("充能中...", ship.position.clone().add(new THREE.Vector3(0, 2, 0)), '#00ffff');
+                                }
+                            }
+                        } else if (ev.userData.type === 'alien_friendly') {
+                            const alienRadius = 2;
+                            const triggerDistance = alienRadius + shipRadius;
+                            
+                            if (dist < triggerDistance) {
+                                AudioSys.trade();
+                                GAME_STATE.current.gems += 5;
+                                GAME_STATE.current.fuel += 20;
+                                showFloatText("交易成功: +5宝石 +20燃料", ship.position, '#00ff00');
+                                ev.userData.active = false; // leave
+                                // Alien flies away fast
+                                ev.position.y += 20;
+                            }
                         }
                     }
-                }
-            });
+                });
+            }
 
             const engineLight = scene.getObjectByName("EngineLight");
             if(engineLight) engineLight.position.copy(ship.position).add(new THREE.Vector3(0,0,2));
@@ -1737,6 +1783,13 @@
             },
 
             startCountdown: function() {
+                // Clear scene before countdown to prevent collisions with previous game objects
+                obstacles.forEach(o => scene.remove(o));
+                bullets.forEach(b => scene.remove(b));
+                particles.forEach(p => scene.remove(p));
+                events.forEach(e => scene.remove(e));
+                obstacles.length = 0; bullets.length = 0; particles.length = 0; events.length = 0;
+                
                 let count = 5;
                 const layer = document.getElementById('countdown-layer');
                 const text = document.getElementById('countdown-text');
@@ -1745,6 +1798,11 @@
                 GAME_STATE.isCountingDown = true;
                 ship.position.set(0, 0, 0);
                 ship.rotation.set(0, 0, 0);
+                
+                // Reset mouse position to prevent sudden movement
+                mouseX = 0;
+                mouseY = 0;
+                
                 const timer = setInterval(() => {
                     text.innerText = count;
                     AudioSys.countdownBeep(false);
@@ -1921,7 +1979,22 @@
         function endGame(reason) {
             GAME_STATE.isPlaying = false;
             AudioSys.stopBGM();
-            AudioSys.playTone(100, 'sawtooth', 1.0);
+            
+            // Only play end tone if AudioContext is ready, and don't require game state
+            if (AudioSys.isReady(false)) {
+                AudioSys.playTone(100, 'sawtooth', 1.0, 0.1, false);
+            }
+            
+            // Clear scene to prevent collisions in next game
+            obstacles.forEach(o => scene.remove(o));
+            bullets.forEach(b => scene.remove(b));
+            particles.forEach(p => scene.remove(p));
+            events.forEach(e => scene.remove(e));
+            obstacles.length = 0; bullets.length = 0; particles.length = 0; events.length = 0;
+            
+            // Reset mouse position
+            mouseX = 0;
+            mouseY = 0;
             
             document.getElementById('end-reason').innerText = reason;
             document.getElementById('final-level').innerText = GAME_STATE.current.level;
