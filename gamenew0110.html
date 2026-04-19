@@ -277,105 +277,429 @@
 
         .hidden { opacity: 0; pointer-events: none !important; }
 
-        /* Hangar Sidebar Layout */
+        /* Hangar Sidebar Layout - Enhanced */
         #hangar-sidebar {
             position: absolute;
             top: 0;
             left: 0;
-            width: 400px;
-            max-width: 90%;
+            width: 420px;
+            max-width: 100%;
             height: 100%;
-            background: rgba(12, 20, 31, 0.95);
-            border-right: 1px solid #333;
-            box-shadow: 10px 0 30px rgba(0,0,0,0.5);
+            background: linear-gradient(180deg, rgba(8, 15, 25, 0.98) 0%, rgba(12, 20, 31, 0.98) 100%);
+            border-right: 2px solid #00ffff;
+            box-shadow: 10px 0 50px rgba(0, 255, 255, 0.15), inset -2px 0 20px rgba(0, 255, 255, 0.05);
             display: flex;
             flex-direction: column;
-            padding: 20px;
+            padding: 0;
             box-sizing: border-box;
             overflow-y: auto;
-            backdrop-filter: blur(10px);
+            backdrop-filter: blur(15px);
             pointer-events: auto;
             transform: translateX(0);
             transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
         }
         
+        /* Sidebar Header */
+        .sidebar-header {
+            background: linear-gradient(90deg, rgba(0, 255, 255, 0.1) 0%, transparent 100%);
+            border-bottom: 1px solid rgba(0, 255, 255, 0.3);
+            padding: 20px 25px;
+            position: relative;
+        }
+        
+        .sidebar-header::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(180deg, #00ffff 0%, #0088ff 100%);
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);
+        }
+        
+        .sidebar-content {
+            padding: 20px 25px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
         #hangar-screen.hidden #hangar-sidebar { transform: translateX(-100%); }
 
-        h1 { font-size: 2.5rem; margin: 0 0 10px 0; color: #00ffff; text-shadow: 0 0 10px #00ffff; text-transform: uppercase; letter-spacing: 2px; }
-        h2 { color: #aaa; font-weight: 300; font-size: 1.2rem; margin-bottom: 20px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+        h1 { 
+            font-size: 1.8rem; 
+            margin: 0 0 5px 0; 
+            color: #00ffff; 
+            text-shadow: 0 0 15px rgba(0, 255, 255, 0.5); 
+            text-transform: uppercase; 
+            letter-spacing: 3px;
+            font-weight: 700;
+        }
+        
+        .sidebar-subtitle {
+            color: #666;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin: 0;
+        }
 
-        .config-section { margin-bottom: 25px; }
-        .config-section h3 { color: #ffcc00; margin: 0 0 10px 0; font-size: 1rem; text-transform: uppercase; }
+        h2 { 
+            color: #aaa; 
+            font-weight: 300; 
+            font-size: 1rem; 
+            margin-bottom: 15px; 
+            border-bottom: 1px solid rgba(0, 255, 255, 0.3); 
+            padding-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
 
+        .config-section { 
+            margin-bottom: 20px; 
+        }
+        
+        .config-section h3 { 
+            color: #ffcc00; 
+            margin: 0 0 12px 0; 
+            font-size: 0.85rem; 
+            text-transform: uppercase; 
+            letter-spacing: 2px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .config-section h3::before {
+            content: "◆";
+            color: #ffcc00;
+            font-size: 0.6rem;
+        }
+
+        /* Enhanced Part Option */
         .part-option {
-            background: rgba(0, 0, 0, 0.3);
-            border: 1px solid #444;
-            border-left: 3px solid #444;
-            padding: 12px;
-            margin-bottom: 8px;
+            background: rgba(20, 30, 45, 0.6);
+            border: 1px solid rgba(100, 100, 120, 0.4);
+            border-left: 3px solid rgba(100, 100, 120, 0.6);
+            padding: 14px 16px;
+            margin-bottom: 10px;
             cursor: pointer;
-            transition: all 0.2s;
-            border-radius: 0 4px 4px 0;
+            transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+            border-radius: 0 6px 6px 0;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            position: relative;
+            overflow: hidden;
         }
 
-        .part-option:hover { background: rgba(255, 255, 255, 0.1); padding-left: 15px; }
+        .part-option::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+            transition: left 0.5s;
+        }
+
+        .part-option:hover::before {
+            left: 100%;
+        }
+
+        .part-option:hover { 
+            background: rgba(40, 60, 80, 0.7); 
+            border-color: rgba(0, 255, 255, 0.4);
+            border-left-color: rgba(0, 255, 255, 0.6);
+            transform: translateX(3px);
+            box-shadow: 5px 0 15px rgba(0, 255, 255, 0.1);
+        }
+        
         .part-option.selected {
             border-color: #00ffff;
             border-left: 3px solid #00ffff;
-            background: linear-gradient(90deg, rgba(0, 255, 255, 0.1), transparent);
-            box-shadow: 0 0 15px rgba(0, 255, 255, 0.1);
+            background: linear-gradient(90deg, rgba(0, 255, 255, 0.15) 0%, rgba(0, 255, 255, 0.05) 50%, transparent 100%);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.15), inset 0 0 20px rgba(0, 255, 255, 0.05);
+        }
+        
+        .part-option.selected::after {
+            content: "✓";
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #00ff00;
+            font-size: 1rem;
+            text-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
         }
 
-        .part-info { display: flex; flex-direction: column; }
-        .part-name { font-weight: bold; font-size: 0.95rem; }
-        .part-stats { font-size: 0.75rem; color: #888; margin-top: 2px; }
+        .part-info { 
+            display: flex; 
+            flex-direction: column;
+            gap: 4px;
+        }
+        
+        .part-name { 
+            font-weight: 600; 
+            font-size: 0.95rem;
+            letter-spacing: 0.5px;
+        }
+        
+        .part-stats { 
+            font-size: 0.7rem; 
+            color: #888; 
+            margin-top: 0;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 3px 8px;
+            border-radius: 3px;
+            display: inline-block;
+        }
 
+        /* Enhanced Stats Preview */
+        #stats-preview { 
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.4) 0%, rgba(20, 30, 45, 0.4) 100%);
+            padding: 15px 18px; 
+            border-radius: 8px; 
+            margin-bottom: 20px; 
+            font-size: 0.8rem; 
+            color: #aaa; 
+            line-height: 1.8; 
+            border: 1px solid rgba(0, 255, 255, 0.2);
+            position: relative;
+        }
+        
+        #stats-preview::before {
+            content: "飞船状态";
+            position: absolute;
+            top: -10px;
+            left: 15px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 0 10px;
+            font-size: 0.7rem;
+            color: #00ffff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        #stats-preview span {
+            color: #00ffff;
+            font-weight: bold;
+        }
+
+        /* Enhanced Button */
         .btn {
-            background: linear-gradient(45deg, #00ffff, #0088ff);
+            background: linear-gradient(135deg, #00ffff 0%, #0088ff 50%, #00ffff 100%);
+            background-size: 200% 200%;
             border: none;
-            padding: 15px 0;
+            padding: 16px 0;
             width: 100%;
             color: #000;
             font-weight: bold;
-            font-size: 1.2rem;
+            font-size: 1.1rem;
             cursor: pointer;
-            border-radius: 4px;
-            box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
-            transition: all 0.2s;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0, 255, 255, 0.3);
+            transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
             text-transform: uppercase;
             margin-top: auto;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
         }
-        .btn:hover { transform: translateY(-2px); box-shadow: 0 0 25px rgba(0, 255, 255, 0.6); }
+        
+        .btn::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+            transition: left 0.6s;
+        }
+        
+        .btn:hover::before {
+            left: 100%;
+        }
+        
+        .btn:hover { 
+            transform: translateY(-3px); 
+            box-shadow: 0 8px 30px rgba(0, 255, 255, 0.5);
+            background-position: 100% 100%;
+        }
+        
+        .btn:active {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(0, 255, 255, 0.4);
+        }
+        
+        /* Section Divider */
+        .section-divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.3), transparent);
+            margin: 15px 0;
+        }
 
-        #stats-preview { background: rgba(0,0,0,0.3); padding: 15px; border-radius: 4px; margin-bottom: 20px; font-size: 0.85rem; color: #ccc; line-height: 1.6; border: 1px solid #333; }
-
-        /* HUD */
+        /* HUD - Enhanced Layout */
         #hud {
             width: 100%;
-            padding: 20px;
+            padding: 15px 20px;
             box-sizing: border-box;
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
             pointer-events: none;
+            position: relative;
+            z-index: 5;
         }
 
+        /* HUD Left Column - Status Bars */
+        .hud-left {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* HUD Right Column - Stats */
+        .hud-right {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* HUD Panel - Enhanced */
         .hud-panel {
-            background: rgba(10, 20, 30, 0.8);
-            border: 1px solid #00ffff;
-            border-top: 3px solid #00ffff;
-            padding: 10px 20px;
+            background: linear-gradient(135deg, rgba(10, 20, 35, 0.9) 0%, rgba(5, 15, 25, 0.9) 100%);
+            border: 1px solid rgba(0, 255, 255, 0.4);
+            border-left: 3px solid #00ffff;
+            padding: 10px 15px;
             font-family: 'Courier New', Courier, monospace;
-            box-shadow: 0 0 10px rgba(0, 255, 255, 0.2);
-            backdrop-filter: blur(4px);
+            box-shadow: 0 2px 15px rgba(0, 255, 255, 0.1), inset 0 0 20px rgba(0, 255, 255, 0.03);
+            backdrop-filter: blur(8px);
+            border-radius: 0 4px 4px 0;
+            min-width: 180px;
+            position: relative;
+            overflow: hidden;
         }
 
-        .bar-container { width: 200px; height: 10px; background: #222; border: 1px solid #444; margin-top: 5px; position: relative; overflow: hidden; }
-        .bar-fill { height: 100%; width: 100%; background: #0f0; transition: width 0.1s linear, background 0.3s; }
-        .stat-value { font-size: 1.5rem; font-weight: bold; text-shadow: 0 0 5px currentColor; }
+        .hud-panel::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.05), transparent);
+            animation: hudShine 3s infinite;
+        }
+
+        @keyframes hudShine {
+            0% { left: -100%; }
+            50%, 100% { left: 100%; }
+        }
+
+        .hud-panel-title {
+            font-size: 0.7rem;
+            color: #88ccff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .hud-panel-title::before {
+            content: "▶";
+            color: #00ffff;
+            font-size: 0.5rem;
+        }
+
+        /* Bar Container - Enhanced */
+        .bar-container { 
+            width: 180px; 
+            height: 12px; 
+            background: linear-gradient(180deg, #111 0%, #222 100%); 
+            border: 1px solid rgba(100, 100, 120, 0.5); 
+            margin-top: 3px; 
+            position: relative; 
+            overflow: hidden;
+            border-radius: 2px;
+        }
+        
+        .bar-fill { 
+            height: 100%; 
+            width: 100%; 
+            background: linear-gradient(180deg, #22ff22 0%, #00dd00 50%, #00aa00 100%); 
+            transition: width 0.1s linear, background 0.3s;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
+            position: relative;
+        }
+
+        .bar-fill::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 50%;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, transparent 100%);
+        }
+
+        /* Stat Value - Enhanced */
+        .stat-value { 
+            font-size: 1.4rem; 
+            font-weight: bold; 
+            text-shadow: 0 0 8px currentColor, 0 0 15px rgba(0, 255, 255, 0.3);
+            letter-spacing: 1px;
+        }
+
+        .stat-label {
+            font-size: 0.65rem;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 2px;
+        }
+
+        /* Level Indicator - Enhanced */
+        #level-indicator {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.3rem;
+            color: #ffcc00;
+            background: linear-gradient(135deg, rgba(20, 15, 0, 0.9) 0%, rgba(10, 8, 0, 0.9) 100%);
+            padding: 8px 25px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 204, 0, 0.5);
+            box-shadow: 0 0 20px rgba(255, 204, 0, 0.2), inset 0 0 15px rgba(255, 204, 0, 0.1);
+            z-index: 15;
+            pointer-events: none;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            text-shadow: 0 0 10px rgba(255, 204, 0, 0.5);
+        }
+
+        #level-indicator::before {
+            content: "◆";
+            margin-right: 10px;
+            font-size: 0.8rem;
+            animation: pulse 1.5s infinite;
+        }
+
+        #level-indicator::after {
+            content: "◆";
+            margin-left: 10px;
+            font-size: 0.8rem;
+            animation: pulse 1.5s infinite;
+            animation-delay: 0.5s;
+        }
         
         /* Floating Text Style */
         .float-text {
@@ -448,37 +772,44 @@
         <!-- Level Indicator (separate from HUD to prevent overlap) -->
         <div id="level-indicator" class="hidden">SECTOR 1</div>
         
-        <!-- HUD (Top of screen during game) -->
+        <!-- HUD (Top of screen during game) - Enhanced Layout -->
         <div id="hud" class="hidden">
-            <div class="hud-panel">
-                <div>燃料 (FUEL)</div>
-                <div class="bar-container">
-                    <div id="fuel-bar" class="bar-fill"></div>
+            <!-- Left Column - Status Bars -->
+            <div class="hud-left">
+                <div class="hud-panel">
+                    <div class="hud-panel-title">燃料 (FUEL)</div>
+                    <div class="bar-container">
+                        <div id="fuel-bar" class="bar-fill"></div>
+                    </div>
+                </div>
+                
+                <div class="hud-panel">
+                    <div class="hud-panel-title">武器能量 (AMMO)</div>
+                    <div class="bar-container">
+                        <div id="ammo-bar" class="bar-fill" style="background: linear-gradient(180deg, #ffcc00 0%, #ff9900 50%, #cc7700 100%);"></div>
+                    </div>
+                </div>
+                
+                <div class="hud-panel">
+                    <div class="hud-panel-title">船体完整度 (HULL)</div>
+                    <div class="bar-container">
+                        <div id="health-bar" class="bar-fill" style="background: linear-gradient(180deg, #00ffff 0%, #00ccff 50%, #0099cc 100%);"></div>
+                    </div>
                 </div>
             </div>
             
-            <!-- Ammo Panel Added -->
-            <div class="hud-panel">
-                <div>武器能量 (AMMO)</div>
-                <div class="bar-container">
-                    <div id="ammo-bar" class="bar-fill" style="background: #ffaa00;"></div>
+            <!-- Right Column - Stats -->
+            <div class="hud-right">
+                <div class="hud-panel">
+                    <div class="hud-panel-title">飞行距离 (DIST)</div>
+                    <div class="stat-value"><span id="dist-display">0</span> <span style="font-size: 0.8rem; color: #888;">/</span> <span id="target-display">50</span></div>
+                    <div class="stat-label">光年 (LIGHT-YEARS)</div>
                 </div>
-            </div>
-
-            <div class="hud-panel" style="text-align: center;">
-                <div>距离 (DIST)</div>
-                <div class="stat-value"><span id="dist-display">0</span> / <span id="target-display">50</span></div>
-            </div>
-            
-            <div class="hud-panel" style="text-align: center;">
-                <div>宝石 (GEMS)</div>
-                <div class="stat-value" style="color:#d000ff"><span id="gem-display">0</span></div>
-            </div>
-
-            <div class="hud-panel" style="text-align: right;">
-                <div>船体完整度 (HULL)</div>
-                <div class="bar-container">
-                    <div id="health-bar" class="bar-fill" style="background: #00ffff;"></div>
+                
+                <div class="hud-panel">
+                    <div class="hud-panel-title">收集宝石 (GEMS)</div>
+                    <div class="stat-value" style="color:#d000ff; text-shadow: 0 0 8px #d000ff, 0 0 15px rgba(208, 0, 255, 0.3);"><span id="gem-display">0</span></div>
+                    <div class="stat-label">单位 (UNITS)</div>
                 </div>
             </div>
         </div>
@@ -488,41 +819,61 @@
         <!-- Hangar Screen (Sidebar Layout) -->
         <div id="hangar-screen" class="screen">
             <div id="hangar-sidebar">
-                <h1>星际漫游者</h1>
-                <h2>配置你的飞船</h2>
+                <div class="sidebar-header">
+                    <h1>星际漫游者</h1>
+                    <p class="sidebar-subtitle">DEEP SPACE EXPLORER</p>
+                </div>
                 
-                <div id="stats-preview">
-                    <!-- Populated by JS -->
-                </div>
+                <div class="sidebar-content">
+                    <div id="stats-preview">
+                        <!-- Populated by JS -->
+                    </div>
 
-                <div class="config-section" id="hull-list">
-                    <h3>1. 船体架构</h3>
-                </div>
+                    <div class="section-divider"></div>
 
-                <div class="config-section" id="engine-list">
-                    <h3>2. 推进引擎</h3>
-                </div>
+                    <div class="config-section" id="hull-list">
+                        <h3>船体架构</h3>
+                    </div>
 
-                <div class="config-section" id="tank-list">
-                    <h3>3. 燃料舱</h3>
-                </div>
+                    <div class="section-divider"></div>
 
-                <div style="margin: 10px 0; font-size: 0.8rem; color: #00ffff; background: rgba(0,50,50,0.5); padding: 10px; border-radius: 5px;">
-                    <strong style="display:block; margin-bottom:5px;">💡 操作说明:</strong>
-                    - 举起手掌移动来控制飞船
-                    - 握拳发射武器 (消耗能量)
-                    - 📱 或使用手机控制器连接
-                    - ⚠️ 注意躲避敌舰和黑洞
-                    - 🟢 靠近中子星可恢复能量
-                    - 🤝 接触绿色飞船可交易
-                </div>
+                    <div class="config-section" id="engine-list">
+                        <h3>推进引擎</h3>
+                    </div>
 
-                <div id="ws-status" style="margin: 10px 0; padding: 10px; background: rgba(0,0,0,0.3); border-radius: 5px; font-size: 0.85rem;">
-                    <div style="color: #ffcc00; margin-bottom: 5px;">🎮 手机控制器状态:</div>
-                    <div id="ws-indicator" style="color: #888;">未连接</div>
-                </div>
+                    <div class="section-divider"></div>
 
-                <button class="btn" onclick="game.initSequence()">启动神经连接</button>
+                    <div class="config-section" id="tank-list">
+                        <h3>燃料舱</h3>
+                    </div>
+
+                    <div class="section-divider"></div>
+
+                    <div style="margin: 5px 0 15px 0; font-size: 0.75rem; color: #88ccff; background: rgba(0, 30, 50, 0.6); padding: 12px; border-radius: 6px; border: 1px solid rgba(0, 255, 255, 0.2);">
+                        <strong style="display:block; margin-bottom:8px; color: #00ffff; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px;">� 操作指南</strong>
+                        <div style="line-height: 1.7;">
+                            <span style="color: #ffcc00;">✋</span> 手掌移动 → 控制飞船<br>
+                            <span style="color: #ffcc00;">✊</span> 握拳 → 发射武器<br>
+                            <span style="color: #ffcc00;">📱</span> 手机控制器 → 无线操控<br>
+                            <span style="color: #ff6666;">⚠️</span> 躲避 → 敌舰 & 黑洞<br>
+                            <span style="color: #66ff66;">🟢</span> 中子星 → 恢复能量<br>
+                            <span style="color: #66ff66;">🤝</span> 绿色飞船 → 交易宝石
+                        </div>
+                    </div>
+
+                    <div style="margin: 5px 0 15px 0; padding: 12px; background: rgba(20, 20, 30, 0.7); border-radius: 6px; border: 1px solid rgba(255, 204, 0, 0.3); font-size: 0.8rem;">
+                        <div style="color: #ffcc00; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                            <span>🎮</span>
+                            <span style="text-transform: uppercase; letter-spacing: 1px;">控制器状态</span>
+                        </div>
+                        <div id="ws-indicator" style="color: #888; display: flex; align-items: center; gap: 6px;">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: #888;"></span>
+                            未连接
+                        </div>
+                    </div>
+
+                    <button class="btn" onclick="game.initSequence()">🚀 启动神经连接</button>
+                </div>
             </div>
         </div>
 
