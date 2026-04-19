@@ -995,6 +995,14 @@
             scene.add(starField);
         }
 
+        function getShipCollisionRadius() {
+            const c = GAME_STATE.config;
+            const hullRadius = 1 + c.hull.weight * 0.15;
+            const tankOffset = c.tank.posOffset + (c.hull.weight * 0.2);
+            const tankScale = 0.5 + (c.tank.capacity / 150);
+            return Math.max(hullRadius, tankOffset + tankScale * 0.3);
+        }
+
         function createShipMesh() {
             if (ship) scene.remove(ship);
 
@@ -1285,23 +1293,64 @@
             events.forEach(ev => {
                 if (!ev.userData.active) return;
                 const dist = ship.position.distanceTo(ev.position);
+                const shipRadius = getShipCollisionRadius();
                 
-                if (dist < 30 && ev.position.z < ship.position.z + 5 && ev.position.z > ship.position.z - 50) {
+                // Enhanced range for event interactions
+                if (dist < 50 && ev.position.z < ship.position.z + 10 && ev.position.z > ship.position.z - 80) {
                     const dir = new THREE.Vector3().subVectors(ev.position, ship.position).normalize();
                     
                     if (ev.userData.type === 'blackhole') {
-                        const force = 40.0 / (dist * dist + 0.1) * delta;
+                        // Enhanced blackhole gravity with stronger pull and visual feedback
+                        const blackholeRadius = 3; // Blackhole sphere radius
+                        const eventHorizon = blackholeRadius + shipRadius;
+                        const gravityRange = 40; // Increased range
+                        
+                        // Stronger gravity force that increases as you get closer
+                        const force = 80.0 / (dist * dist + 0.5) * delta * 1.5;
+                        
+                        // Apply gravity to all axes
                         ship.position.add(dir.multiplyScalar(force));
-                        ship.rotation.z += force * 2;
-                        if (dist < 2.5) {
+                        
+                        // Stronger rotation effect
+                        ship.rotation.z += force * 3;
+                        ship.rotation.x += (Math.random() - 0.5) * force * 0.5;
+                        
+                        // Show visual feedback when in gravity field
+                        if (dist < gravityRange && dist > eventHorizon) {
+                            if (Math.random() < 0.02) {
+                                showFloatText("引力异常!", ship.position.clone().add(new THREE.Vector3(0, 2, 0)), '#ff4400');
+                            }
+                        }
+                        
+                        // Collision with blackhole (event horizon)
+                        if (dist < eventHorizon) {
                             handleCrash();
                             createParticleExplosion(ship.position, 0xff0000, 50);
                         }
                     } else if (ev.userData.type === 'whitehole') {
-                        const force = 30.0 / (dist * dist + 0.1) * delta;
+                        const whiteholeRadius = 2.5;
+                        const eventHorizon = whiteholeRadius + shipRadius;
+                        
+                        // Enhanced repulsion force
+                        const force = 60.0 / (dist * dist + 0.5) * delta * 1.5;
                         ship.position.sub(dir.multiplyScalar(force));
+                        
+                        // Visual feedback
+                        if (dist < 30 && Math.random() < 0.02) {
+                            showFloatText("排斥力场", ship.position.clone().add(new THREE.Vector3(0, 2, 0)), '#ffffff');
+                        }
+                        
+                        // Collision with whitehole
+                        if (dist < eventHorizon) {
+                            // Whitehole pushes you away violently instead of damaging
+                            const strongForce = 20 * delta;
+                            ship.position.sub(dir.multiplyScalar(strongForce));
+                        }
                     } else if (ev.userData.type === 'wormhole') {
-                        if (dist < 3) {
+                        const wormholeRadius = 3;
+                        const triggerDistance = wormholeRadius + shipRadius;
+                        
+                        if (dist < triggerDistance) {
                             AudioSys.warp();
                             
                             // Visual Effect
@@ -1314,14 +1363,31 @@
                             scene.remove(ev);
                         }
                     } else if (ev.userData.type === 'neutron_star') {
-                        if (dist < 8) {
-                            // Healing
-                            GAME_STATE.current.fuel = Math.min(GAME_STATE.current.maxFuel, GAME_STATE.current.fuel + 100 * delta);
-                            GAME_STATE.current.ammo = Math.min(GAME_STATE.current.maxAmmo, GAME_STATE.current.ammo + 50 * delta);
-                            if(Math.random() < 0.1) showFloatText("充能中...", ship.position, '#00ffff');
+                        const neutronStarRadius = 2;
+                        const effectRange = 10; // Increased range
+                        
+                        if (dist < effectRange) {
+                            // Healing effect scales with distance (closer = stronger)
+                            const distanceFactor = Math.max(0.2, 1 - (dist / effectRange));
+                            
+                            GAME_STATE.current.fuel = Math.min(
+                                GAME_STATE.current.maxFuel, 
+                                GAME_STATE.current.fuel + 100 * delta * distanceFactor
+                            );
+                            GAME_STATE.current.ammo = Math.min(
+                                GAME_STATE.current.maxAmmo, 
+                                GAME_STATE.current.ammo + 50 * delta * distanceFactor
+                            );
+                            
+                            if(Math.random() < 0.1) {
+                                showFloatText("充能中...", ship.position.clone().add(new THREE.Vector3(0, 2, 0)), '#00ffff');
+                            }
                         }
                     } else if (ev.userData.type === 'alien_friendly') {
-                        if (dist < 4) {
+                        const alienRadius = 2;
+                        const triggerDistance = alienRadius + shipRadius;
+                        
+                        if (dist < triggerDistance) {
                             AudioSys.trade();
                             GAME_STATE.current.gems += 5;
                             GAME_STATE.current.fuel += 20;
@@ -1433,8 +1499,10 @@
                 obj.rotation.x += obj.userData.rotX;
                 obj.rotation.y += obj.userData.rotY;
 
-                if (ship && obj.position.z > ship.position.z - 3 && obj.position.z < ship.position.z + 3) {
-                    if (ship.position.distanceTo(obj.position) < obj.userData.radius + 1) {
+                if (ship && obj.position.z > ship.position.z - 5 && obj.position.z < ship.position.z + 5) {
+                    const shipRadius = getShipCollisionRadius();
+                    const collisionDistance = obj.userData.radius + shipRadius;
+                    if (ship.position.distanceTo(obj.position) < collisionDistance) {
                         handleCrash();
                         createParticleExplosion(obj.position, 0x885533);
                         obj.userData.active = false;
@@ -1500,32 +1568,41 @@
                     b.position.add(b.userData.vel.clone().multiplyScalar(delta));
                     
                     // Collision with Player
-                    if (ship && b.position.distanceTo(ship.position) < 2) {
-                        handleCrash();
-                        createParticleExplosion(b.position, 0xff0000, 5);
-                        scene.remove(b);
-                        bullets.splice(i, 1);
-                        continue;
+                    if (ship) {
+                        const shipRadius = getShipCollisionRadius();
+                        const bulletRadius = 0.3; // Enemy bullet radius
+                        const collisionDistance = shipRadius + bulletRadius;
+                        if (b.position.distanceTo(ship.position) < collisionDistance) {
+                            handleCrash();
+                            createParticleExplosion(b.position, 0xff0000, 5);
+                            scene.remove(b);
+                            bullets.splice(i, 1);
+                            continue;
+                        }
                     }
                 } else {
                     b.position.z -= 50 * delta; // Player bullet speed
+                    const playerBulletRadius = 0.2; // Player bullet radius
                     
                     // Collision with Obstacles
                     let hit = false;
                     for (let j = 0; j < obstacles.length; j++) {
                         const obs = obstacles[j];
-                        if (obs.userData.active && b.position.distanceTo(obs.position) < obs.userData.radius) {
-                            obs.userData.hp--;
-                            createParticleExplosion(b.position, 0xffaa00, 3);
-                            if (obs.userData.hp <= 0) {
-                                createParticleExplosion(obs.position, 0x885533, 15);
-                                obs.userData.active = false;
-                                const rand = Math.random();
-                                if (rand < 0.3) triggerAutoCollect('fuel', obs.position);
-                                else if (rand < 0.5) triggerAutoCollect('gem', obs.position);
+                        if (obs.userData.active) {
+                            const collisionDistance = obs.userData.radius + playerBulletRadius;
+                            if (b.position.distanceTo(obs.position) < collisionDistance) {
+                                obs.userData.hp--;
+                                createParticleExplosion(b.position, 0xffaa00, 3);
+                                if (obs.userData.hp <= 0) {
+                                    createParticleExplosion(obs.position, 0x885533, 15);
+                                    obs.userData.active = false;
+                                    const rand = Math.random();
+                                    if (rand < 0.3) triggerAutoCollect('fuel', obs.position);
+                                    else if (rand < 0.5) triggerAutoCollect('gem', obs.position);
+                                }
+                                hit = true;
+                                break; 
                             }
-                            hit = true;
-                            break; 
                         }
                     }
                     
@@ -1533,17 +1610,21 @@
                     if (!hit) {
                         for (let k = 0; k < events.length; k++) {
                             const ev = events[k];
-                            if (ev.userData.active && ev.userData.type === 'alien_hostile' && b.position.distanceTo(ev.position) < 3) {
-                                ev.userData.hp--;
-                                createParticleExplosion(b.position, 0xff0000, 5);
-                                if (ev.userData.hp <= 0) {
-                                    createParticleExplosion(ev.position, 0xff0000, 20);
-                                    ev.userData.active = false;
-                                    showFloatText("击毁敌舰!", ev.position, '#ff0000');
-                                    GAME_STATE.current.gems += 2;
+                            if (ev.userData.active && ev.userData.type === 'alien_hostile') {
+                                const alienRadius = 2; // Alien ship radius
+                                const collisionDistance = alienRadius + playerBulletRadius;
+                                if (b.position.distanceTo(ev.position) < collisionDistance) {
+                                    ev.userData.hp--;
+                                    createParticleExplosion(b.position, 0xff0000, 5);
+                                    if (ev.userData.hp <= 0) {
+                                        createParticleExplosion(ev.position, 0xff0000, 20);
+                                        ev.userData.active = false;
+                                        showFloatText("击毁敌舰!", ev.position, '#ff0000');
+                                        GAME_STATE.current.gems += 2;
+                                    }
+                                    hit = true;
+                                    break;
                                 }
-                                hit = true;
-                                break;
                             }
                         }
                     }
